@@ -1358,7 +1358,7 @@ These two counts are in the board's `devices.h`, which `rvuos.h` includes.
 - 32 on the ESP32-C5,
 - 28 on the nRF52840,
 - 28 on RP2350,
-- 34 on the ESP32-C6.
+- 35 on the ESP32-C6.
 
 A root task puts its own capabilities in the slots from `BOOT_CAP_COUNT` upwards.
 

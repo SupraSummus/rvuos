@@ -132,7 +132,8 @@ the random number generator's data register, read only, the eight bytes of LPPER
 since the rest of LPPERI reaches the LP domain's clocks and resets,
 the IO MUX and the GPIO matrix, the pins, which a program sets as its board wires them,
 as the Wi-Fi system's root task sets the XIAO's RF switch,
-and SPI2, which reaches memory only by a channel of the kernel's GDMA, as on the ESP32-C5;
+SPI2, which reaches memory only by a channel of the kernel's GDMA, as on the ESP32-C5,
+and UART0, a serial port beside the console, which reaches no memory, since UHCI is not listed;
 the nRF52840 lists GPIO, both ports in one block, which `user/blink.c` drives,
 and its radio, which `user/thread/` drives in 802.15.4's mode and `user/observer/` in BLE's,
 with TIMER2 for what is shorter than a kernel's step, as the kernel's timer keeps TIMER0 and TIMER1,
@@ -210,7 +211,9 @@ a CDC-ACM port on its own USB connector, which also resets the chip into the ROM
 in hardware, whatever the flash holds, so a kernel that hangs at boot costs nothing but a write of the flash.
 The ROM leaves the SAR ADC's registers in reset, where every write is dropped, and its clocks off;
 the kernel takes it out and starts them, since `board.h` lists it,
-and resets SPI2 and starts its clocks, its master clock at 80 MHz, PLL_F80M.
+and resets SPI2 and UART0 and starts their clocks, the function clock of each at 80 MHz, PLL_F80M,
+so a program finds them as the chip resets them, whatever the last program left:
+UART0 at 115200 baud, as its divider resets.
 The kernel maps the image's first MiB of flash at `0x42800000` and the window onto flash, 1 MiB from `0x210000`, at `0x42000000`,
 the MMU's only valid entries;
 the Wi-Fi system's driver, too large for the SRAM, runs from the window.
