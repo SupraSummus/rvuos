@@ -16,9 +16,10 @@
  * The ROM hands over the SAR ADC, a device board.h lists, with its registers held in reset, where writes are dropped,
  * and its and the temperature sensor's clocks off, as measured on the chip.
  * No program reaches PCR, so the kernel turns the clocks on and lets the registers out of reset,
- * and does as much for SPI2, another device board.h lists, which it resets first,
- * since a reset of the chip keeps PCR's and the controller's state alike;
- * its function clock is PLL_F80M, 80 MHz, the most the controller takes, which the program divides further in SPI2's own registers.
+ * and does as much for SPI2 and UART0, the other devices board.h lists whose clocks PCR holds, which it resets first,
+ * since a reset of the chip keeps PCR's and the controller's state alike.
+ * Each gets PLL_F80M, 80 MHz, for its function clock, which the program divides further in the device's own registers:
+ * the most SPI2 takes, and the clock at which UART0's divider, as it resets, gives 115200 baud.
  *
  * Espressif's PHY library, libphy.a in the Wi-Fi driver, also sets a few registers of the PMU and LP_AON,
  * which no program reaches, and only one way:
@@ -76,12 +77,15 @@
 #define PCR_SARADC_REG_CLK_EN (1u << 2) /* its registers' clock; bit 3 holds them in reset */
 #define PCR_TSENS_CLK_CONF    0x60096088u
 #define PCR_TSENS_CLK_EN      (1u << 22)
-/* SPI2's clocks and reset, in PCR. */
+/*
+ * SPI2's and UART0's clocks and resets, in PCR, which lays the two out alike:
+ * a word of the registers' clock and the reset, and the next of the function clock.
+ */
 #define PCR_SPI2_CONF         0x600960C0u
-#define PCR_SPI2_CLK_EN       (1u << 0) /* its registers' clock */
-#define PCR_SPI2_RST_EN       (1u << 1)
-#define PCR_SPI2_CLKM_CONF    0x600960C4u
-#define PCR_SPI2_CLKM_80M     ((1u << 22) | (1u << 20)) /* CLKM_EN, PLL_F80M */
+#define PCR_UART0_CONF        0x60096000u
+#define PCR_CLK_EN            (1u << 0) /* the registers' clock */
+#define PCR_RST_EN            (1u << 1)
+#define PCR_FCLK_80M          ((1u << 22) | (1u << 20)) /* the function clock on, from PLL_F80M; the next word's */
 
 /* The radio's analog power, in the PMU, and the power detector's capacitance, in LP_AON. */
 #define PMU_IMM_HP_CK_POWER      0x600B00CCu
@@ -146,6 +150,14 @@ static void flash_map(void)
     REG(EXTMEM_L1_CACHE_CTRL) &= ~EXTMEM_SHUT_BUSES;
 }
 
+/* A device whose clocks PCR holds at conf, reset, its registers' clock on and its function clock PLL_F80M. */
+static void pcr_restart(uint32_t conf)
+{
+    REG(conf) = PCR_CLK_EN | PCR_RST_EN;
+    REG(conf) = PCR_CLK_EN;
+    REG(conf + 4u) = PCR_FCLK_80M;
+}
+
 void board_init(void)
 {
     csr_write(mideleg, 0);
@@ -171,9 +183,8 @@ void board_init(void)
 
     REG(PCR_SARADC_CONF) = PCR_SARADC_CLK_EN | PCR_SARADC_REG_CLK_EN;
     REG(PCR_TSENS_CLK_CONF) |= PCR_TSENS_CLK_EN;
-    REG(PCR_SPI2_CONF) = PCR_SPI2_CLK_EN | PCR_SPI2_RST_EN;
-    REG(PCR_SPI2_CONF) = PCR_SPI2_CLK_EN;
-    REG(PCR_SPI2_CLKM_CONF) = PCR_SPI2_CLKM_80M;
+    pcr_restart(PCR_SPI2_CONF);
+    pcr_restart(PCR_UART0_CONF);
 
     REG(PMU_RF_PWC) |= PMU_RF_I2C_ON;
     REG(PMU_IMM_HP_CK_POWER) = PMU_TIE_HIGH_XPD_BB_I2C;

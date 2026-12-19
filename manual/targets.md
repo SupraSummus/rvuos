@@ -172,18 +172,18 @@ Interrupt lines:
 | Line | What |
 |---|---|
 | 0 | the kernel log |
-| 1 to 77 | the interrupt matrix's sources; a line's number is the source's number in Espressif's `soc/interrupts.h` plus one; the Wi-Fi MAC's source 0 is line 1, and the USB Serial/JTAG controller's source is line 49 |
+| 1 to 77 | the interrupt matrix's sources; a line's number is the source's number in Espressif's `soc/interrupts.h` plus one; the Wi-Fi MAC's source 0 is line 1, UART0's source is line 44, and the USB Serial/JTAG controller's source is line 49 |
 
 The root task is granted a frame over each of the devices in the next table, from `BOOT_CAP_DEVICES` up.
-After them, in slot 33, it is granted `BOOT_CAP_MORE_RAM`:
+After them, in slot 34, it is granted `BOOT_CAP_MORE_RAM`:
 an Untyped over the further block of RAM, 128 KiB from `0x40820000`.
-So `BOOT_CAP_COUNT` is 34 here, and the root task's table has 80 slots.
+So `BOOT_CAP_COUNT` is 35 here, and the root task's table has 81 slots.
 The board has no router, so `BOOT_CAP_ROUTES` is empty.
 
 The devices are:
 the SAR ADC, the whole modem, the eFuse's registers, the window onto flash, the ROM,
 the random number generator's data register, the IO MUX and the GPIO matrix, HP_SYSTEM,
-the clock's counter, and SPI2.
+the clock's counter, SPI2, and UART0.
 The SAR ADC and the modem are where `make BOARD=esp32c6 phymap` and `make BOARD=esp32c6 wifi-esp32c6-map`
 find what ESP-IDF's PHY and Wi-Fi libraries reach.
 
@@ -200,6 +200,7 @@ find what ESP-IDF's PHY and Wi-Fi libraries reach.
 | 30 | `BOOT_CAP_HP_SYSTEM` | `0x60095000` | 4 KiB | HP_SYSTEM; its `SRAM_USAGE` gives a 128 KiB bank of SRAM to the modem's dump engine | read, write |
 | 31 | `BOOT_CAP_COUNTER` | `0x20001C08` | 8 bytes | the CLINT's `UTIME`, a copy of `mtime` for user mode; the clock's counter, at the CPU clock of 160 MHz | read |
 | 32 | `BOOT_CAP_SPI2` | `0x60081000` | 4 KiB | SPI2, the general-purpose SPI controller | read, write |
+| 33 | `BOOT_CAP_UART0` | `0x60000000` | 4 KiB | UART0, a serial port on GPIO16 and GPIO17 | read, write |
 
 **The modem reaches all RAM.**
 The modem has two MACs:
@@ -215,6 +216,7 @@ So a program that holds both the modem and HP_SYSTEM reaches all RAM as well.
 **What is not listed.**
 PCR, PMU and the LP domain are not listed.
 The GDMA is not listed either, because it belongs to the kernel.
+UHCI is not listed either, so UART0 reaches no memory.
 
 **DMA.**
 `BOOT_CAP_DMA` names the GDMA's three transmit channels, 0 to 2 (section 5.14).
@@ -234,16 +236,24 @@ It is at most 32736 bytes, which is eight of the GDMA's descriptors.
 **What the kernel sets up.**
 The ROM leaves the SAR ADC in reset.
 The kernel takes it out of reset and turns its clocks on.
-SPI2's clocks are in PCR too, so the kernel sets them at boot:
+SPI2's and UART0's clocks are in PCR too, so the kernel sets them at boot, in the same way for both:
 
-- SPI2's master clock runs at 80 MHz, from PLL_F80M.
-  A program divides it further in SPI2's `SPI_CLOCK`,
-  and turns it on in SPI2's own `SPI_CLK_GATE`.
-- The controller comes out of a reset of its own,
+- The device comes out of a reset of its own,
   whatever the last program left in it.
+- Its function clock runs at 80 MHz, from PLL_F80M.
+  A program divides it further in the device's own registers.
+
+SPI2's divider is its `SPI_CLOCK`, and a program turns its clock on in SPI2's own `SPI_CLK_GATE`.
 
 SPI2 sends the bytes that the CPU writes into its 64-byte buffer.
 Or it sends the bytes that the GDMA reads from memory, through a channel of `BOOT_CAP_DMA`.
+
+UART0's divider is its `UART_CLKDIV_SYNC`.
+As UART0 resets:
+
+- Its divider is 694, so its rate is 115200 baud.
+- It sends and receives 8 data bits, no parity, and 1 stop bit.
+- Its transmitter is on GPIO16 and its receiver on GPIO17, as the ROM leaves the pins.
 
 The kernel also powers the radio's analog I2C buses,
 and sets the power detector's capacitance, in the PMU and LP_AON.
