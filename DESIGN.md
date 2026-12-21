@@ -81,7 +81,7 @@ It has four goals, in priority order.
    A system call, the timer or an interrupt costs what constants of the machine allow,
    however many objects anyone has created,
    destruction aside, which is paid for and preempted; see "Bounded work".
-   On several cores the wait for the kernel's lock is bounded the same way, by a step of each other core.
+   On several cores the wait for the kernel's lock is bounded the same way, by `WALK_STEPS` steps of each other core.
 
 ## Programs are plain binaries
 

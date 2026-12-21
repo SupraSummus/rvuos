@@ -14,7 +14,7 @@ _Static_assert(CORES <= 32, "the cores owed an interrupt fit a word");
 /*
  * A ticket lock, so that the cores take it in the order they asked for it,
  * and a core waits for it at most as long as each core ahead holds it:
- * one step of a walk at most, since a walk stops for a core waiting as for an interrupt.
+ * WALK_STEPS steps of a walk at most, since a walk stops for a core waiting as for an interrupt once it has taken them.
  * It is taken with an acquire and given up with a release, which programs rely on too:
  * a wait that returns a signal's bits sees what the signaller stored before it; MANUAL.md, section 5.7.
  */
@@ -30,7 +30,7 @@ static void core_lock(void)
     }
 #endif
     while (__atomic_load_n(&kernel_lock.owner, __ATOMIC_ACQUIRE) != ticket) {
-        LOOP_CORE("the cores that asked first, each of which holds the lock for a step of a walk at most");
+        LOOP_CORE("the cores that asked first, each of which holds the lock for WALK_STEPS steps of a walk at most");
         arch_core_wait();
     }
 }

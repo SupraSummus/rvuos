@@ -199,7 +199,8 @@ uint32_t frame_give(struct trap_frame *f)
 /*
  * A trap from a thread, with r4 to r11 in its frame and the rest on its stack.
  * The frame is whole before the trap tells the other cores it runs the kernel, see core_enter,
- * since a core that takes the thread waits for that, and then may free its stack or read its frame.
+ * since a core that takes the thread waits for that, and then may free its stack or read its frame;
+ * so the trap reads what it entered on from the frame before that, and nothing of it after unless the thread is still there.
  * The interrupt the trap entered on is taken first, whatever became of the thread;
  * another core may have stopped or destroyed it while the trap waited for the kernel's lock,
  * and then nothing else is, see core_trapped.
@@ -209,15 +210,16 @@ struct trap_frame *trap_handler(struct trap_frame *frame)
 {
     mpu_kernel();
     frame_take(frame);
+    /* Read before the lock: another core may destroy the thread, and the frame with it, while the trap waits for it. */
+    bool lost = (frame->cfsr & CFSR_STACKING) != 0;
+    uint32_t exception = frame->exception;
     core_enter();
     irq_sync();
     struct core *core = core_self();
-    bool lost = (frame->cfsr & CFSR_STACKING) != 0;
 
     /* SysTick's own pending bit is dropped as it is taken, so the counter says whether the timer is due. */
     bool traced = timer_trap_enter(counter_due());
 
-    uint32_t exception = frame->exception;
     bool interrupt = exception >= EXC_IRQ0 || exception == EXC_SYSTICK;
     if (exception == EXC_SYSTICK) {
         counter_tick();

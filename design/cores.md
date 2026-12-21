@@ -40,7 +40,7 @@ QEMU's pair reaches every core whatever the memory, so only silicon tells either
 That is bounded by goal 4 but for the walks,
 and a walk asks between two steps whether another core waits, as it asks whether an interrupt is pending,
 so it stops for the waiting core as for an interrupt and is made again after; see "Bounded work".
-A core waits for the lock at most a step of each other core.
+A core waits for the lock at most `WALK_STEPS` steps of each other core, as decision 43 says.
 A core that stalls gives the lock up while it waits for an interrupt.
 On ARM a core that waits on another, for the lock or for a trap to begin, waits in `wfe` until the other signals with `sev`,
 as ARM's spin waits do; a hart spins.
@@ -123,6 +123,9 @@ and as it takes the lock loads its regions again, or finds its thread taken and 
 A trap whose thread another core stopped or destroyed while the trap waited for the lock is dropped:
 the interrupt it entered on is still taken, a call is not made and its pc stays at it, and a fault is not reported,
 since a thread that runs again makes the call, or faults, again.
+The frame lies in the thread, which a destroy may have zeroed by then,
+so the trap reads what it entered on before it clears `in_user`, as ARM's `trap_handler` does, and nothing of the frame after
+unless its thread is still there; RISC-V's reads it from `mcause`.
 `core_trapped` says whether it is, and ends the turn if so, as the timer does, for every architecture's trap and for the host's.
 
 **The stopping core marks the trap, and the mark decides.**

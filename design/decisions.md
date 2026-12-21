@@ -439,7 +439,7 @@ until the maintainer decides otherwise.
     Before, the default was one core, with what a second would need gathered in `struct core`.
     The questions it left are decided so:
     - **Exclusion.** A ticket lock, taken as a trap begins and given up as it returns, and while a core stalls;
-      a walk stops for a core waiting on it as for an interrupt, so the wait is at most a step of each other core.
+      a walk stops for a core waiting on it as for an interrupt, so the wait is at most `WALK_STEPS` steps of each other core, decision 43.
       On ARM the ticket's exclusive pair needs memory marked Shareable, which a region borrowed for the take gives it.
     - **A region taken from a process another core runs**, and a thread stopped or destroyed while another core runs it:
       the call interrupts that core and waits until its trap has begun, and the core loads its regions again
@@ -996,17 +996,34 @@ until the maintainer decides otherwise.
       which share the device's block with the rest of its registers, and so the device whole.
 
 43. **A walk another thread keeps pace with.**
-    Working default: none, so "What a holder gave, it takes back" does not hold.
+    Decided: the walks of one call stop only once they have taken `WALK_STEPS` steps:
+    one more than `WALK_MAKES`, the most of nodes, links, objects and waiters one call makes,
+    times the number of other cores, which is one step on one core;
+    see "What a holder gave, it takes back".
+    A walk keeps its progress in the tree alone,
+    so a thread with two capabilities where it goes could put back between two of its calls what a step took,
+    and the walk was made again for ever.
+    Now each call of the walk takes more than the other cores can put back before its next,
+    and the walk ends; `walk_ends` proves it of the model.
+    It costs latency alone, on several cores:
+    an interrupt or a core waiting for the lock waits for `WALK_STEPS` steps of a walk, six on two cores, not one.
+    It keeps the tree's meaning, the slot format and every invariant, and adds no walk;
+    the model's `step` names every place a walk may stop, as before, and the pace is a premise of its theorem.
+    For a thread on the walk's own core, the only kind there is on one core, the promise is one of time:
+    such a thread runs between two of the walk's calls only on time of its own, which no count of steps bounds,
+    so the pace counts the other cores alone, and one core keeps a stop after every step.
     Weighed:
     - **Nothing made to a dying pool's objects**:
       a copy, a derivation or a bind through a capability to a dying pool or to one of its objects refused with `KERR_STATE`,
       as an allocation is; every object records its pool, so the check is constant.
       It ends the destroy's revoke below the pool's node, but not its delete of a root a table of the pool holds,
-      `destroy-root-outpaced`, nor any other walk.
+      `destroy-root-paced`, nor any other walk.
+    - **`WALK_STEPS` on one core too**, the same six on one core and two, which the host's default harness would then hold:
+      it buys one core nothing, as no count of steps bounds a thread on the same core, and costs it latency.
     - **Two steps before a stop for another core**:
-      a thread on the other core puts back one node a call at most, so it falls behind,
-      and the wait for the lock grows by a step.
-      On one core the promise becomes one of time: a walk ends if its thread has more time than those who put back.
+      a copy puts back one node a call, so it falls behind.
+      But a check of one call can count what the call makes of all units, not what it makes below a walk,
+      and an allocation makes five.
     - **A slot the walk empties stays taken until it ends**:
       the step leaves a mark in the node it clears, which only the walk may clear, once its first child is a mark.
       A copy then needs a slot that was free as the walk began;
@@ -1018,5 +1035,3 @@ until the maintainer decides otherwise.
       set by a walk without a stack whose place between stops the tree would have to keep.
     - **The kernel promises nothing**: a parent first stops the threads below it, or destroys their pools,
       where it holds them; a parent that lent to a peer has no remedy.
-    Decide before a program relies on a revoke to take back what it lent to code it does not trust,
-    as the root task does of the Wi-Fi driver's frames.

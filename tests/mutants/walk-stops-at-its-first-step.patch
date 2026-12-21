@@ -1,0 +1,22 @@
+On two cores, a walk that stops at the first place an interrupt or a waiting core asks it to
+takes one unit a call, which a copy by a thread on the other core puts back between two of its calls,
+so the walk is made again for ever and what was lent never comes back.
+
+Caught-by: fuzz-smp2
+Report: a call was preempted having taken N away, short of N
+Witness: fuzz-smp2 bind-restarts
+
+diff --git a/kernel/cap.c b/kernel/cap.c
+--- a/kernel/cap.c
++++ b/kernel/cap.c
+@@ -229,10 +229,6 @@ bool cap_stop_here(bool preempt)
+     }
+     /* Asked at every place, where the host counts what the step took; see its intr_pending. */
+     bool pending = intr_pending();
+-    /* Too few steps for the call: whatever is pending waits for the rest; see WALK_STEPS. */
+-    if (++core_self()->walk_steps < WALK_STEPS) {
+-        return false;
+-    }
+     /* Every place past them counts, pending or not, so the host, where one always is, stops where QEMU does. */
+     if (preempt_countdown != 0 && --preempt_countdown == 0) {
+         core_self()->preempt_stopped = true;

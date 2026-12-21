@@ -141,7 +141,7 @@ theorem capRevoke_shrinks {m : Machine} {s : State} {t slot : Nat} {table : Obj}
 theorem delete_revoke_shrink (m : Machine) (s : State) (t op : Nat) (r : List Nat) (outs : List Outcome)
     (hop : op = opCapDelete ∨ op = opCapRevoke) (h : step m s (.call t op r) = some outs) :
     ∀ o ∈ outs, Shrinks s o.st := by
-  rcases step_cases h with ⟨_, rfl⟩ | ⟨_, _, _, _, _, _, he, -, -, hh⟩
+  rcases step_cases h with ⟨_, -, rfl⟩ | ⟨_, _, _, _, _, _, he, -, -, hh⟩
   · intro o ho; simp at ho; subst ho; exact Shrinks.refl s
   cases he
   -- Only a table takes a delete or a revoke.

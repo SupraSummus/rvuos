@@ -227,8 +227,13 @@ bool cap_stop_here(bool preempt)
     if (!preempt) {
         return false;
     }
-    /* Every place counts, pending or not, so the host, where one always is, stops where QEMU does. */
+    /* Asked at every place, where the host counts what the step took; see its intr_pending. */
     bool pending = intr_pending();
+    /* Too few steps for the call: whatever is pending waits for the rest; see WALK_STEPS. */
+    if (++core_self()->walk_steps < WALK_STEPS) {
+        return false;
+    }
+    /* Every place past them counts, pending or not, so the host, where one always is, stops where QEMU does. */
     if (preempt_countdown != 0 && --preempt_countdown == 0) {
         core_self()->preempt_stopped = true;
         return true;

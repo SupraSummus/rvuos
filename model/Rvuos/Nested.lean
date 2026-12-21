@@ -998,7 +998,7 @@ every outcome it names, a call stopped part way among them. -/
 theorem step_nested (m : Machine) (s : State) (e : Event) (outs : List Outcome) (h : Nested s)
     (hs : step m s e = some outs) : ∀ o ∈ outs, Nested o.st := by
   intro o ho
-  rcases step_cases hs with ⟨_, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
+  rcases step_cases hs with ⟨_, -, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
   · exact one_nested h ho
   rcases hh with ⟨_, -, -, -, hh⟩ | ⟨hty, hh⟩ | ⟨hty, hh⟩
   · rcases opCaptable_cases hh with ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩

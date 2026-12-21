@@ -1491,6 +1491,7 @@ void syscall_dispatch(struct thread *t)
     struct core *core = core_self();
     /* A wake is traced after the line of the call that caused it; no bits means none. */
     core->trace_wake_bits = 0;
+    core->walk_steps = 0;
     int err = dispatch(t, op, arg[0], arg);
     /* A stopped call is made again before a turn on spare time gives the processor up; see spare_end in sched.c. */
     core->recall = err == KERR_PREEMPTED;

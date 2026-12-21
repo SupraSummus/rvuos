@@ -264,7 +264,7 @@ so this is what keeps a thread from making a call it cannot return from.
 **A dying pool only gives back.**
 No call builds an object in a pool whose destroy has begun,
 so every step of the destroy takes something away.
-That the destroy ends does not follow, and does not hold; see "What a holder gave, it takes back".
+That the destroy ends does not follow from this alone; see "What a holder gave, it takes back".
 
 **A step charges.**
 Under tracing, where the clock is the record's,
@@ -343,22 +343,41 @@ the host's RAM starts out holding a pattern and keeps the objects of the input b
 and a new table's stale slots are capabilities its maker held nothing to cover.
 
 **What a holder gave, it takes back.**
-A walk whose thread makes it again whenever it stops ends, whatever other threads do between its steps:
+A walk whose thread makes it again whenever it stops ends,
+whatever other threads do between two of its calls, as long as they make fewer calls there than it makes up for:
 a revoke, a pool's destroy, a delete below a root, and the revoke that begins a bind.
 This is what a parent needs: what it lent comes back to it.
 It is a promise over a run, which no check of a state or a call holds,
 and steps that each keep the forest need not end.
-It does not hold.
 A walk keeps its progress in the tree alone,
-and a thread with two capabilities where the walk goes puts back with one call what each step took:
+and a thread with two capabilities where the walk goes can put back with one call what a step took:
 a copy of the one left into the slot the step emptied,
 or, below a root, a delete of the child made a root and then such a copy.
-The seeds `revoke-outpaced`, `destroy-outpaced`, `delete-root-outpaced` and `destroy-root-outpaced` replay it,
-`OP_TEST_PREEMPT` stopping the walk after every step, and `revoke_outpaced` shows it in the model.
-On two cores a thread waiting for the kernel's lock stops a walk after one step too,
-so a thread there that calls without a pause may keep pace; no run has shown it.
-On one core the other thread runs between two steps only on time of its own.
-Open decision 43 weighs the remedies.
+So the promise rests on three facts of one call, which `host/shim.c` holds of every call the host makes:
+- **A step takes a unit away.**
+  Each step of a walk takes away a node, a link, an object or a waiter, as `host_units` counts them;
+  the host's `intr_pending`, which the kernel asks at every place a walk may stop, counts them there.
+- **A walk stops only after `WALK_STEPS` steps.**
+  The walks of one call stop only once they have taken `WALK_STEPS` steps between them,
+  so a call that stops has taken `WALK_STEPS` units at least, which `host_call` holds.
+- **A call makes `WALK_MAKES` at most.**
+  No call makes more of those units than `WALK_MAKES`, five, which an allocation of a process or a thread makes,
+  and `WALK_STEPS` is one more than `WALK_MAKES` times the number of other cores.
+
+So the units there are fall by one at least from one call of the walk to the next,
+if each other core makes one call between them, and the walk ends within as many calls as there were units.
+The ticket lock gives each other core one turn there,
+unless an interrupt on the walk's own core makes a trap between them, a turn more for each;
+no check holds this, as the host runs its cores in the turns its input gives.
+On one core, and for a thread that runs on the walk's own core, the promise is one of time:
+another thread runs between two of the walk's calls only on time of its own, which buys it calls,
+so a walk ends if its thread has enough of the processor beside those who put back.
+The seeds `revoke-paced`, `destroy-paced`, `delete-root-paced` and `destroy-root-paced` replay such a walk,
+`OP_TEST_PREEMPT` stopping it at the first place it may and the other thread putting back between its calls:
+on the harness of two cores, `fuzz-smp2`, each ends at its third call,
+and on one core the other thread keeps pace, as a thread on the walk's own core may.
+`walk_ends`, in `model/Rvuos/Paced.lean`, proves it of the model; see "The model".
+Decision 43 says what was weighed.
 
 **Exit to user mode.**
 Every `mret` enters user mode,
@@ -677,8 +696,8 @@ A timer landing within a restartable call is a record too, `OP_TEST_PREEMPT`:
 it arms a stop at the n-th place from now at which a call could stop between two steps,
 counted whether an interrupt is pending or not, so both builds stop at the same place,
 and does there what `OP_TEST_TICK` does, so another thread may run while the call is half done.
-The host stops every restartable call after each step and makes it again at once,
-which checks every restart alone;
+The host stops every restartable call at each place it may stop, once it has taken `WALK_STEPS` steps,
+and makes it again at once, which checks every restart alone;
 a thread an armed stop left stands at its `ecall` until the processor comes back to it,
 and faults on the `ecall` if its process no longer maps the driver's code.
 So does a thread `OP_THREAD_STOP` took off its wait, back at the `ecall` whose registers the host loaded:
@@ -772,7 +791,8 @@ Every check above holds what it sees to a statement about one state or one call.
 So none holds a promise over a run, that something ends or happens in time whatever other threads do,
 since a run that never ends passes each of its steps;
 nor one across two runs, that what a process sees is the same whatever a process it shares nothing with does.
-"What a holder gave, it takes back" is of the first kind, and broken.
+"What a holder gave, it takes back" is of the first kind,
+and holds as three statements of one call, which the host checks, and a theorem of the model that they make it end.
 "What a request promises" and "How much work a thread gets", in "Scheduling", are of it too,
 and only `make lab` measures them, in its own scenarios.
 None of the second kind is stated yet.
@@ -800,7 +820,8 @@ It models the operations that touch nothing but the tree:
 `OP_FRAME_CARVE`, `OP_UNTYPED_SPLIT` and `OP_UNTYPED_RETYPE` into a frame,
 and the refusals dispatch makes before any handler,
 but where an operation's own values decide what it reads.
-A call that may stop part way has an outcome for each place it may stop.
+A call that may stop part way has an outcome for each place it may stop;
+which of them the kernel stops at, its pace, the model leaves to `paced` in `model/Rvuos/Paced.lean`.
 Of the rest the model says nothing.
 
 The model is written from the kernel's code,
@@ -873,9 +894,15 @@ What is proved is proved of the model:
   So what a capability gave out stays below it, with no more rights, memory or bits, until a revoke of it takes it.
   `step_checked` puts it with `step_nested`: the four invariants hold together from step to step.
   It trusts Lean's compiler as `step_nested` does.
-- `revoke_outpaced`, in `model/Rvuos/Outpaced.lean`, is a break, not a proof:
-  from the forest `revoke-outpaced` reaches as its revoke begins,
-  rounds of a stopped step of the revoke and a copy by another thread come back to a state they passed,
-  so every step keeps the four invariants and the revoke never ends.
-  It is shown by `native_decide`, which trusts Lean's compiler too,
-  and goes once the model follows a remedy of open decision 43.
+- `walk_ends` and `walk_not_outpaced`, in `model/Rvuos/Paced.lean`:
+  a walk made again whenever it stops ends, whatever the other threads do between two of its calls,
+  while they make fewer calls there than half of its pace `k`, `WALK_STEPS` in the kernel.
+  The measure is a state's links, one for each node below another.
+  `step_links` gives both facts it rests on, in every outcome of every step the model names at pace `k`, from a forest:
+  a call that stops took `k` links at least, since a step of a revoke or of a delete below a root takes one,
+  and no call makes more than two, a split's halves.
+  So each round, a stopped call and the calls of others after it, leaves fewer links,
+  and a run of rounds is shorter than the links it began with.
+  The model counts links alone, as each of its walks' steps takes one;
+  the kernel counts nodes, objects and waiters too, which the steps of a pool's destroy take.
+  It trusts no compiler.

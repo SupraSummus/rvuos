@@ -1,0 +1,32 @@
+# A pool's destroy another thread would keep pace with: the root makes a pool of its own memory, a notification in it,
+# and thirteen copies of the notification's capability in the second thread's table, whose pool is another,
+# then revokes below its memory, the destroy stopping at the first place it may, once it has taken WALK_STEPS steps;
+# between each two of its calls the second copies the capability left last into a slot a step emptied,
+# which puts back less than a call of the destroy takes, so the destroy ends at its third call
+# and the capability is gone; see DESIGN.md, "What a holder gave, it takes back".
+# So it goes on two cores, where WALK_STEPS is six; on one, where it is one, the second thread keeps pace,
+# as a thread on the walk's own core may, on time of its own, and the walk is left half done.
+actor 1 OP_UNTYPED_RETYPE slot REPLAY_CAP_RAM a1 CAP_POOL a2 REPLAY_CAP_FREE+13
+actor 1 OP_POOL_ALLOC slot REPLAY_CAP_FREE+13 a1 CAP_NOTIFICATION a2 REPLAY_CAP_FREE+14 a3 0
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+1 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+2 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+3 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+4 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+5 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+6 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+7 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+8 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+9 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+10 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+11 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+12 a2 REPLAY_CAP_FREE+14 a3 RIGHT_ALL
+actor 1 OP_TEST_PREEMPT slot BOOT_CAP_TEST a1 1
+actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_RAM
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+12 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 2 OP_TEST_PREEMPT slot BOOT_CAP_TEST a1 1
+actor 2 OP_TEST_TICK slot BOOT_CAP_TEST
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+3 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 2 OP_TEST_PREEMPT slot BOOT_CAP_TEST a1 1
+actor 2 OP_TEST_TICK slot BOOT_CAP_TEST
+actor 2 OP_CAP_INFO slot REPLAY_CAP_FREE

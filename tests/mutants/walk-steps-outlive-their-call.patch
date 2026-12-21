@@ -1,0 +1,19 @@
+Steps counted across calls let a call stop before its own walks have taken WALK_STEPS,
+after one step of its own once an earlier call took the rest,
+so another thread's calls between two of its calls keep pace with it.
+
+Caught-by: fuzz-smp2
+Report: a call was preempted having taken N away, short of N
+Witness: fuzz-smp2 cores-stopped-thread-destroyed
+
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -1491,7 +1491,6 @@ void syscall_dispatch(struct thread *t)
+     struct core *core = core_self();
+     /* A wake is traced after the line of the call that caused it; no bits means none. */
+     core->trace_wake_bits = 0;
+-    core->walk_steps = 0;
+     int err = dispatch(t, op, arg[0], arg);
+     /* A stopped call is made again before a turn on spare time gives the processor up; see spare_end in sched.c. */
+     core->recall = err == KERR_PREEMPTED;

@@ -650,7 +650,7 @@ theorem step_forest (m : Machine) (s : State) (e : Event) (outs : List Outcome) 
   intro o ho
   have one : ∀ {x : State} {k : Ret}, Forest x → o ∈ [(⟨x, k⟩ : Outcome)] → Forest o.st := by
     intro x k hx ho; rw [List.mem_singleton] at ho; subst ho; exact hx
-  rcases step_cases h with ⟨_, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
+  rcases step_cases h with ⟨_, -, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
   · exact one hf ho
   rcases hh with ⟨_, -, -, -, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩
   · rcases opCaptable_cases hh with ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩

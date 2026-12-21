@@ -268,12 +268,36 @@ void board_watchdog(uint32_t us)
     (void)us;
 }
 
-/* The worst case: every preemptible call stops after its first step. */
+/* The units there were at the last place a walk may stop, or as the call began; see host_call. */
+static long walk_units;
+
+static long units_now(void)
+{
+    unsigned now[UNITS];
+    host_units(now);
+    long sum = 0;
+    for (unsigned u = 0; u < UNITS; u++) {
+        sum += now[u];
+    }
+    return sum;
+}
+
+/*
+ * The worst case: every preemptible call stops at its first place, past the steps WALK_STEPS asks of it.
+ * The kernel asks at every place a walk may stop, after each step, which must have taken a unit away:
+ * the pace of WALK_STEPS bounds a call's units only through that.
+ */
 bool intr_pending(void)
 {
 #ifdef RVUOS_WORK
     work_ask();
 #endif
+    long now = units_now();
+    if (now >= walk_units) {
+        fprintf(stderr, "invariant violated: a step of a walk took nothing away\n");
+        host_violated();
+    }
+    walk_units = now;
     return true;
 }
 
@@ -648,8 +672,8 @@ static unsigned host_actor(void)
 /*
  * The running thread makes the call its registers hold, a record's when `record`,
  * after which the thread drains the log.
- * The host stops every restartable call after each step, and the thread makes it again at once,
- * as it would once the interrupt is taken;
+ * The host stops every restartable call at each place it may, past WALK_STEPS steps,
+ * and the thread makes it again at once, as it would once the interrupt is taken;
  * after a stop OP_TEST_PREEMPT armed it stands at its ecall, since another thread may run first.
  */
 static void host_call(bool record)
@@ -667,21 +691,25 @@ static void host_call(bool record)
     do {
         uint32_t pc = f->pc;
         uint64_t clock = sched_trace_clock;
-        unsigned before[UNITS];
-        host_units(before);
+        long before = units_now();
+        walk_units = before;
         host_trap(true);
-        /* A step of a preemptible walk takes a unit away, and it stops only after one. */
-        unsigned after[UNITS];
-        host_units(after);
-        bool took = false;
-        for (unsigned u = 0; u < UNITS; u++) {
-            took |= after[u] < before[u];
-        }
+        /*
+         * A step of a walk takes a unit away, intr_pending holds, and the walks of a call stop only after WALK_STEPS,
+         * while no call makes more than WALK_MAKES: so a walk made again whenever it stops ends,
+         * one call of each other core between two of its own; see DESIGN.md, "What a holder gave, it takes back".
+         */
+        long made = units_now() - before;
         stopped = f->pc == pc;
         /* Under tracing only OP_TEST_TICK moves time, and the step of the clock an armed stop lands. */
         bool armed = debug_trace && sched_trace_clock != clock && op != OP_TEST_TICK;
-        if (stopped && !took) {
-            fprintf(stderr, "invariant violated: a call was preempted before it took anything away\n");
+        if (stopped && -made < WALK_STEPS) {
+            fprintf(stderr, "invariant violated: a call was preempted having taken %ld away, short of %d\n", -made,
+                    WALK_STEPS);
+            host_violated();
+        }
+        if (made > WALK_MAKES) {
+            fprintf(stderr, "invariant violated: a call made %ld, beyond WALK_MAKES, %d\n", made, WALK_MAKES);
             host_violated();
         }
         if (armed && !stopped) {

@@ -217,6 +217,9 @@ struct core {
     /* Whether a walk stopped where OP_TEST_PREEMPT armed it, which the call's dispatch turns into a record's step of time. */
     bool preempt_stopped;
 
+    /* The steps the walks of the call being dispatched have taken, which WALK_STEPS bounds below before a stop; see cap_stop_here. */
+    uint32_t walk_steps;
+
     /*
      * Whether the running thread stands at a call that stopped for an interrupt, which it makes again
      * before a turn on spare time gives the processor up: set as the call stops,

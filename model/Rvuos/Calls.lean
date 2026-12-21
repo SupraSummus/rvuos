@@ -308,33 +308,33 @@ theorem untypedSplit_free {t u : Nat} {c : Cap} {r : List Nat} {outs : List Outc
 
 /-! A step. -/
 
-/-- A step leaves the state as it was, or goes through a handler on a node the caller holds, a table's on a live table. -/
+/-- A step leaves the state as it was, and finishes, or goes through a handler on a node the caller holds, a table's on a live table. -/
 theorem step_cases {e : Event} {outs : List Outcome} (h : step m s e = some outs) :
-    (∃ k, outs = [⟨s, k⟩]) ∨
+    (∃ k, k ≠ .again ∧ outs = [⟨s, k⟩]) ∨
     ∃ t op r slot node c, e = .call t op r ∧ Held m s t node ∧ s.cap? node = some c ∧
       ((∃ named, c.type = capCaptable ∧ named ∈ s.objs ∧ named.type = capCaptable ∧
           opCaptable m s t slot op named r = .ok (some outs)) ∨
        (c.type = capFrame ∧ opFrame m s t op node c r = .ok (some outs)) ∨
        (c.type = capUntyped ∧ opUntyped m s t op node c r = .ok (some outs))) := by
   cases e with
-  | fault t => simp [step] at h; exact Or.inl ⟨_, h.symm⟩
+  | fault t => simp [step] at h; exact Or.inl (by refine ⟨_, ?_, h.symm⟩; simp)
   | call t op r =>
     simp only [step] at h
     split at h
-    · simp at h; exact Or.inl ⟨_, h.symm⟩
+    · simp at h; exact Or.inl (by refine ⟨_, ?_, h.symm⟩; simp)
     rename_i table htable
     split at h
-    · simp at h; exact Or.inl ⟨_, h.symm⟩
+    · simp at h; exact Or.inl (by refine ⟨_, ?_, h.symm⟩; simp)
     rename_i c hc
     obtain ⟨hlt, hnode⟩ := capLookup_ok hc
     have held : Held m s t (nodeAt table (slotIndex (reg r 0))) := ⟨reg r 0, by simp [slotAt, htable, hlt]⟩
     split at h
-    · split at h <;> (simp at h; exact Or.inl ⟨_, h.symm⟩)
+    · split at h <;> (simp at h; exact Or.inl (by refine ⟨_, ?_, h.symm⟩; simp))
     split at h
-    · simp at h; exact Or.inl ⟨_, h.symm⟩
+    · simp at h; exact Or.inl (by refine ⟨_, ?_, h.symm⟩; simp)
     · simp at h
     split at h
-    · simp at h; exact Or.inl ⟨_, h.symm⟩
+    · simp at h; exact Or.inl (by refine ⟨_, ?_, h.symm⟩; simp)
     rename_i hans
     subst h
     refine Or.inr ⟨t, op, r, reg r 0, _, c, rfl, held, hnode, ?_⟩

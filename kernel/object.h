@@ -873,11 +873,33 @@ bool cap_revoke_below(struct cap *node, uint32_t through, bool preempt);
  */
 bool cap_revoke_step(struct cap *root);
 
-/* Whether a preemptible walk that has done a step stops before its next; see intr_pending and OP_TEST_PREEMPT. */
+/*
+ * What one call makes at most that a step of a walk takes away, counted in nodes, links, objects and waiters:
+ * OP_POOL_ALLOC of a process or a thread makes the object, its capability and a link,
+ * and the node the object holds and its link.
+ * Nothing else makes more; host_call holds every call to it.
+ */
+#define WALK_MAKES 5
+
+/*
+ * The steps a call's walks take before they may stop, every step taking one of those things away at least:
+ * one more than the other cores can make between two of a walk's calls,
+ * as each takes the kernel's lock once there, for a call that makes WALK_MAKES at most.
+ * So every call of a walk that stops leaves less for the next to take, and the walk ends;
+ * on one core, one step, as a thread on the walk's own core runs between its calls only on time of its own.
+ * See DESIGN.md, "What a holder gave, it takes back".
+ */
+#define WALK_STEPS (WALK_MAKES * (CORES - 1) + 1)
+
+/*
+ * Whether a preemptible walk that has done a step stops before its next; see intr_pending and OP_TEST_PREEMPT.
+ * It counts the step, and stops none before the call's walks have taken WALK_STEPS.
+ */
 bool cap_stop_here(bool preempt);
 
 /*
- * OP_TEST_PREEMPT's count of the places a walk may stop before the one it stops at, 0 when disarmed;
+ * OP_TEST_PREEMPT's count of the places a walk may stop before the one it stops at, 0 when disarmed,
+ * a place being one where the call's walks have taken WALK_STEPS steps or more;
  * the walk that stops there marks its core's preempt_stopped.
  */
 extern uint32_t preempt_countdown;

@@ -95,14 +95,25 @@ These calls can be interrupted and made again:
 - `OP_IRQ_BIND`, `OP_ROUTE_BIND` and `OP_DMA_BIND`.
 
 The timer or a device interrupt may come due while such a call works.
-The kernel then stops the call between two capabilities or two objects.
-It resumes the thread at its `ecall` (or its `svc`), with every register as it was.
+Another core may also wait for the kernel.
+The kernel then stops the call between two steps.
+On a board with one core, it may stop after any step.
+On a board with two cores, it stops only after six steps.
+Before that, the interrupt or the other core waits.
+The kernel resumes the thread at its `ecall` (or its `svc`), with every register as it was.
 So the thread makes the same call again when it next runs,
 and the call goes on from what it had already cleared.
 A program sees no difference except in time.
 The exception is another thread that changes the same capabilities in between.
 The call made again checks everything again, and it may fail.
 What it already revoked stays revoked.
+
+The call made again still ends, whatever the other threads do in between:
+
+- A thread on another core makes one call at most in between.
+  One call cannot put back the work of six steps, so the work that is left becomes less each time.
+- A thread on the caller's own core runs in between only on its own time.
+  So the call ends if its thread gets enough time.
 
 ### 6.2 Status codes
 
@@ -200,6 +211,7 @@ Makes a restartable call stop, as if an interrupt had come (section 6.1).
 - `a1`: n.
 
 The kernel counts the points at which a restartable call could stop between two steps.
+A call can stop only after its first six steps on a board with two cores (section 6.1), so only those points count there.
 At the n-th such point from now, the call stops,
 whether or not an interrupt is pending.
 The kernel then does what `OP_TEST_TICK` does:

@@ -760,7 +760,7 @@ theorem step_parented (m : Machine) (s : State) (e : Event) (outs : List Outcome
     (hf : Forest s) (hd : Derived s) (h : Parented s) (hs : step m s e = some outs) :
     ∀ o ∈ outs, Parented o.st := by
   intro o ho
-  rcases step_cases hs with ⟨_, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
+  rcases step_cases hs with ⟨_, -, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
   · exact one_parented h ho
   rcases hh with ⟨_, -, hmem, htt, hh⟩ | ⟨hty, hh⟩ | ⟨hty, hh⟩
   · rcases opCaptable_cases hh with ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩
