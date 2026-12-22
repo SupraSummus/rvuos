@@ -9,7 +9,7 @@ The checks here hold what they see to a statement about one state or one call;
 see "What no check reaches" in `design/verification.md`.
 A defect that lives only in an unbounded run, or only between two runs, passes all of them,
 and such defects come in families, since one assumption in the design carries several mechanisms.
-The first family found this way is decision 43's, a walk another thread keeps pace with.
+The first family found this way is decision 43's, a walk others put back.
 
 **Start from a need, not from the code.**
 Name someone who builds on the kernel and what they must rely on:

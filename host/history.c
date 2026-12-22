@@ -1184,14 +1184,13 @@ static void check_carve(void)
     }
 }
 
-void history_begin(bool call)
+void history_begin(const struct thread *by, bool call)
 {
     check_rights_table();
     held.n = nodes.n = 0;
 
-    const struct thread *current = core_self()->current;
-    caller = current;
-    caller_process = current != NULL ? thread_process(current) : NULL;
+    caller = by;
+    caller_process = by != NULL ? thread_process(by) : NULL;
     /* What the caller holds is what any of its tables does. */
     for (uint32_t t = 0; t < PROCESS_TABLES; t++) {
         const struct captable *table = caller_process != NULL ? process_table(caller_process, t) : NULL;

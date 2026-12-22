@@ -9,11 +9,11 @@ Witness: fuzz delete-root-makes-nothing
 diff --git a/kernel/cap.c b/kernel/cap.c
 --- a/kernel/cap.c
 +++ b/kernel/cap.c
-@@ -293,6 +293,9 @@ bool cap_delete(struct cap *n, bool preempt)
+@@ -320,6 +320,9 @@ bool cap_orphan(struct cap *n)
      }
      while (cap_child(n) != 0) {
-         LOOP_PAID(cap_delete, link, "a child below a root, which becomes a root itself");
-+        if (cap_stop_here(preempt)) {
+         LOOP_PAID(cap_orphan, link, "a child below a root, which becomes a root itself");
++        if (cap_stop_here()) {
 +            return false;
 +        }
          struct cap *c = node(cap_child(n));

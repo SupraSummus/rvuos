@@ -351,11 +351,11 @@ and a turn on spare time ends as the thread becomes ready.
 A call stopped for an interrupt, which its thread makes again first, delays it by the rest of that call.
 The thread's span sets the bound, against the switches a shorter span costs it while threads compete.
 On top come the kernel's steps: the longest it takes without looking for an interrupt,
-`WALK_STEPS` steps of a walk among them,
 and on several cores as much of each other core, which the lock waits for,
 and the trap that ends the last request ahead, which looks at the timer lines and the releases.
 They add to the wait once, and once more for each request ahead whose end falls in such a step;
-the longest today, zeroing a table of `CAPTABLE_MAX_SLOTS` slots, `TODO.md`.
+the longest today, zeroing a table of `CAPTABLE_MAX_SLOTS` slots, `TODO.md`,
+which a call that makes `CALL_MAKES` things while a pool's destroy waits may do that many times, see "Bounded work".
 A thread made ready from another core waits besides for the rest of that core's trap, the interrupt between them, and the lock.
 A timer line's thread starts within those steps and its span of its deadline, so a periodic line keeps its deadlines and its thread starts within as much of each;
 a device's driver within them of the trap that took its interrupt.

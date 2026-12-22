@@ -8,11 +8,11 @@ Witness: fuzz cores-stopped-thread-destroyed
 diff --git a/kernel/pool.c b/kernel/pool.c
 --- a/kernel/pool.c
 +++ b/kernel/pool.c
-@@ -97,6 +97,9 @@ bool pool_destroy(struct pool *pool, bool preempt)
+@@ -96,6 +96,9 @@ bool pool_destroy(struct pool *pool)
       */
      while (pool->last != pool_base(pool)) {
          LOOP_PAID(pool_destroy, object, "an object of the pool, newest first");
-+        if (cap_stop_here(preempt)) {
++        if (cap_stop_here()) {
 +            return false;
 +        }
          struct obj_header *o = p2v(pool->last);

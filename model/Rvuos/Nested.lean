@@ -433,20 +433,13 @@ theorem deleteRoot_nested (n : Nat) (r : List Nat) (ks : List Nat) :
       · exact h.forest.not_self (hsub n hq)
       · exact hroot q hq
     have hn' : (s.setKids n xs).cap? n = some cn := by rw [State.cap?_setKids, hn]
-    cases xs with
-    | nil =>
-      simp [deleteRoot] at ho
-      rcases ho with ho | ho
-      · exact Or.inl ho
-      · subst ho; exact Or.inr (h'.eraseRoot hroot' (by simp [State.kidsOf_setKids]))
-    | cons k ks =>
-      simp only [deleteRoot] at ho
-      rcases ih _ _ o cn h' (by simp [State.kidsOf_setKids]) hroot' hn' hgo ho with h'' | h''
-      · simp at h''
-        rcases h'' with h'' | h''
-        · exact Or.inl h''
-        · subst h''; exact Or.inr h'
-      · exact Or.inr h''
+    simp only [deleteRoot] at ho
+    rcases ih _ _ o cn h' (by simp [State.kidsOf_setKids]) hroot' hn' hgo ho with h'' | h''
+    · simp at h''
+      rcases h'' with h'' | h''
+      · exact Or.inl h''
+      · subst h''; exact Or.inr h'
+    · exact Or.inr h''
 
 /-- `cap_revoke_below`'s loop: the nesting at every step. -/
 theorem revokeLoop_nested (m : Machine) (t slot root : Nat) (r : List Nat) :

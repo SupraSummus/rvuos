@@ -535,20 +535,13 @@ theorem deleteRoot_parented (n : Nat) (r : List Nat) (ks : List Nat) :
     intro s acc o h hks ho
     have hsub : ∀ y ∈ xs, y ∈ s.kidsOf n := fun y hy => hks ▸ List.mem_cons_of_mem _ hy
     have h' := shrink s xs h hsub
-    cases xs with
-    | nil =>
-      simp [deleteRoot] at ho
-      rcases ho with ho | ho
-      · exact Or.inl ho
-      · subst ho; exact Or.inr (erase _ h')
-    | cons k ks =>
-      simp only [deleteRoot] at ho
-      rcases ih _ _ o h' (by simp [State.kidsOf_setKids]) ho with h'' | h''
-      · simp at h''
-        rcases h'' with h'' | h''
-        · exact Or.inl h''
-        · subst h''; exact Or.inr h'
-      · exact Or.inr h''
+    simp only [deleteRoot] at ho
+    rcases ih _ _ o h' (by simp [State.kidsOf_setKids]) ho with h'' | h''
+    · simp at h''
+      rcases h'' with h'' | h''
+      · exact Or.inl h''
+      · subst h''; exact Or.inr h'
+    · exact Or.inr h''
 
 /-- `cap_revoke_below`'s loop: each node it takes is no pool's own node, so what was below it comes up derived. -/
 theorem revokeLoop_parented (m : Machine) (t slot root : Nat) (r : List Nat) :

@@ -1,0 +1,13 @@
+# A thread that faults on its way back to a call whose walk stopped: the second thread revokes below a frame of its own, the walk stopping after one step,
+# and the root takes the code it runs from its process, so it faults and nobody takes steps for it any more:
+# the root's copy leaves the walk where it is.
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE a2 BOOT_CAP_DATA a3 RIGHT_ALL
+actor 2 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+1 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 2 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+2 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 2 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+3 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 2 OP_TEST_PREEMPT slot BOOT_CAP_TEST a1 1
+actor 2 OP_CAP_REVOKE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE
+actor 1 OP_PROCESS_UNINSTALL slot REPLAY_CAP_PROCESS a1 0
+actor 1 OP_TEST_TICK slot BOOT_CAP_TEST
+actor 1 OP_CAP_COPY slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 BOOT_CAP_DATA a3 RIGHT_ALL
+actor 1 OP_CAP_INFO slot REPLAY_CAP_FREE

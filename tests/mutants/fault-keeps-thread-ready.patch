@@ -8,10 +8,10 @@ Witness: fuzz actor-handoff
 diff --git a/kernel/syscall.c b/kernel/syscall.c
 --- a/kernel/syscall.c
 +++ b/kernel/syscall.c
-@@ -876,7 +876,6 @@ void fault_dispatch(struct thread *t)
- {
+@@ -1606,7 +1606,6 @@ void fault_dispatch(struct thread *t)
      kputs("user fault\n");
      report_frame(&t->frame);
+     sched_walk_leave(t);
 -    t->state = THREAD_STOPPED;
      t->flags |= THREAD_FAULTED;
      core_self()->trace_wake_bits = 0;

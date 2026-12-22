@@ -1,0 +1,15 @@
+# A delete below a root its caller hardly runs for: the root copies the UART's frame, a root, beside it,
+# derives three frames below the copy into the second thread's table, and deletes the copy, which stops after one step;
+# the second copies a frame below it, and each copy makes roots of two of its children, until none is left below it;
+# the slot stays filled until the root makes its call again, which its next record waits for;
+# see DESIGN.md, "What a holder gave, it takes back".
+actor 1 OP_CAP_COPY slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 BOOT_CAP_UART a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+1 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+2 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_TEST_PREEMPT slot BOOT_CAP_TEST a1 1
+actor 1 OP_CAP_DELETE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+3 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+4 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+5 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_INFO slot REPLAY_CAP_FREE

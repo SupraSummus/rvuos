@@ -1,0 +1,18 @@
+A walk no step is left of stays the first to be paid for,
+so what others make pays for nothing, and a walk behind it waits for ever.
+
+Caught-by: fuzz fuzz-pmp8 fuzz-rp2350 fuzz-smp2 fuzz-work qemu-replay
+Report: a call left more than it found while a walk waited to go on
+Witness: fuzz bind-paid
+
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -1507,7 +1507,6 @@ __attribute__((noinline)) static void walks_pay(struct core *core)
+         }
+         if (core->step_due) {
+             core->step_due = false;
+-            sched_walk_leave(w);
+         }
+     }
+     /* What the steps woke is no wake of the call's. */

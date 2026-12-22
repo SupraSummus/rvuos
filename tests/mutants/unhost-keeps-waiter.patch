@@ -12,11 +12,11 @@ Witness: fuzz cores-waiter-stopped
 diff --git a/kernel/sched.c b/kernel/sched.c
 --- a/kernel/sched.c
 +++ b/kernel/sched.c
-@@ -453,7 +453,6 @@ void sched_unbind(struct cap *bound)
+@@ -726,7 +726,6 @@ void sched_unbind(struct cap *bound)
  static bool thread_stop(struct thread *t)
  {
      if (t->state == THREAD_WAITING) {
 -        unwait(t);
          t->frame.pc -= CALL_SIZE;
-     }
-     t->state = THREAD_STOPPED;
+     } else {
+         sched_walk_leave(t);

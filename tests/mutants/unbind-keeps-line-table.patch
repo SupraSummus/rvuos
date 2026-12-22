@@ -9,7 +9,7 @@ Witness: fuzz irq-dies-with-pool
 diff --git a/kernel/sched.c b/kernel/sched.c
 --- a/kernel/sched.c
 +++ b/kernel/sched.c
-@@ -952,7 +952,6 @@ bool sched_forget(struct obj_header *o, bool preempt)
+@@ -1166,7 +1166,6 @@ bool sched_forget(struct obj_header *o)
      }
      case CAP_IRQ:
          /* It was disarmed and its line masked as its notification was cleared; the line is free again. */

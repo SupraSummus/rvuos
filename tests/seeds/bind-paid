@@ -1,0 +1,12 @@
+# A bind whose revoke another thread's calls end: the root derives a line's capability twice into the second thread's table
+# and binds the line, the revoke stopping after one step;
+# the second's copies take the rest of the walk, and no more of the call: the line is bound once, by the root,
+# whose own call returns the Irq; see DESIGN.md, "What a holder gave, it takes back".
+actor 1 OP_IRQ_CARVE slot BOOT_CAP_IRQ_LINES a1 5 a2 1 a3 REPLAY_CAP_FREE
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+1 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_TEST_PREEMPT slot BOOT_CAP_TEST a1 1
+actor 1 OP_IRQ_BIND slot REPLAY_CAP_FREE a1 BOOT_CAP_POOL a2 REPLAY_CAP_NOTIFY a3 REPLAY_CAP_FREE+1
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+2 a2 REPLAY_CAP_NOTIFY a3 RIGHT_ALL
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+3 a2 REPLAY_CAP_NOTIFY a3 RIGHT_ALL
+actor 1 OP_CAP_INFO slot REPLAY_CAP_FREE

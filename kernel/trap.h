@@ -88,7 +88,7 @@ bool intr_wait(uint64_t at);
 /*
  * Whether the timer or a device interrupt is pending, which the kernel runs with interrupts held off to leave,
  * or another core waits for the kernel's lock.
- * A preemptible walk asks between two steps; see DESIGN.md, "Bounded work".
+ * A preemptible walk asks after every step; see DESIGN.md, "Bounded work".
  * The host build always answers yes.
  */
 bool intr_pending(void);

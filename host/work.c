@@ -183,12 +183,17 @@ void *work_memcpy(void *dst, const void *src, size_t n)
     return memcpy(dst, src, n);
 }
 
-void work_begin(void)
+void work_count(void)
 {
-    depth = 0;
     unasked_count = 0;
     memset(paid, 0, sizeof(paid));
     host_units(before);
+}
+
+void work_begin(void)
+{
+    depth = 0;
+    work_count();
 }
 
 void work_reset(void)

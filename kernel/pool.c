@@ -18,6 +18,7 @@ struct pool *pool_create(paddr_t base, uint32_t size, struct cap *parent)
     pool->hdr.type = CAP_POOL;
     pool->hdr.pool = base;
     pool->node = (struct cap){ .type = CAP_POOL, .rights = RIGHT_ALL, .a = base };
+    core_self()->made++;
     cap_attach(parent, &pool->node);
     pool->size = size;
     pool->used = obj_align(sizeof(*pool));
@@ -65,7 +66,7 @@ static struct cap *held_node(struct obj_header *o, uint16_t *at)
 _Static_assert(CAPTABLE_MAX_SLOTS <= UINT16_MAX && PROCESS_TABLES + PMP_MAX_ENTRIES <= CAPTABLE_MAX_SLOTS,
                "the sweep's slot fits its field");
 
-bool pool_destroy(struct pool *pool, bool preempt)
+bool pool_destroy(struct pool *pool)
 {
     /* Nothing is allocated from a pool that is going, so the steps below only ever take. */
     pool->dying = 1;
@@ -77,7 +78,7 @@ bool pool_destroy(struct pool *pool, bool preempt)
      */
     while (cap_revoke_step(&pool->node)) {
         LOOP_PAID(pool_destroy, node, "a capability to the pool or to one of its objects");
-        if (cap_stop_here(preempt)) {
+        if (cap_stop_here()) {
             return false;
         }
     }
@@ -99,11 +100,15 @@ bool pool_destroy(struct pool *pool, bool preempt)
         struct cap *n;
         while ((n = held_node(o, &pool->sweep)) != NULL) {
             LOOP_PAID(pool_destroy, node, "a node the object holds");
-            if (!cap_delete(n, preempt) || cap_stop_here(preempt)) {
+            if (!cap_orphan(n)) {
+                return false;
+            }
+            cap_delete(n);
+            if (cap_stop_here()) {
                 return false;
             }
         }
-        if (!sched_forget(o, preempt)) {
+        if (!sched_forget(o)) {
             return false;
         }
         /* The padding too, so that everything the pool ever handed out goes back zeroed. */
@@ -116,13 +121,13 @@ bool pool_destroy(struct pool *pool, bool preempt)
         CALL_BOUND(OBJ_MAX_SIZE + OBJ_ALIGN);
         memset(o, 0, size);
         ram_poison(o, size);
-        if (pool->last != pool_base(pool) && cap_stop_here(preempt)) {
+        if (cap_stop_here()) {
             return false;
         }
     }
 
     /* Nothing below may stop: the pool is empty, and its memory goes back to the Untyped. */
-    cap_delete(&pool->node, false);
+    cap_delete(&pool->node);
     pool_unlink(pool);
     CALL_BOUND(sizeof(struct pool));
     memset(pool, 0, sizeof(*pool));
@@ -140,6 +145,7 @@ void *pool_alloc(struct pool *pool, uint8_t type, size_t size)
     if (size > OBJ_MAX_SIZE || !pool_fits(pool, size)) {
         return NULL;
     }
+    core_self()->made++;
     struct obj_header *obj = p2v(pool_base(pool) + pool->used);
     uint32_t aligned = obj_align((uint32_t)size);
     pool->used += aligned;

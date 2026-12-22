@@ -15,6 +15,6 @@ diff --git a/kernel/pool.c b/kernel/pool.c
      pool->hdr.pool = base;
 -    pool->node = (struct cap){ .type = CAP_POOL, .rights = RIGHT_ALL, .a = base };
 +    pool->node = (struct cap){ .type = CAP_POOL, .rights = RIGHT_ALL, .a = base + OBJ_ALIGN };
+     core_self()->made++;
      cap_attach(parent, &pool->node);
      pool->size = size;
-     pool->used = obj_align(sizeof(*pool));

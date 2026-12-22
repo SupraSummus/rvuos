@@ -71,21 +71,13 @@ theorem deleteRoot_shrinks (n : Nat) (r : List Nat) (ks : List Nat) :
     · subst h; exact Or.inr (State.eraseCap_shrinks s n)
   | cons x xs ih =>
     intro s acc o h
-    cases xs with
-    | nil =>
-      simp [deleteRoot] at h
-      rcases h with h | h
-      · exact Or.inl h
-      · subst h
-        exact Or.inr (Shrinks.trans (State.setKids_shrinks s n []) (State.eraseCap_shrinks _ n))
-    | cons k ks =>
-      simp only [deleteRoot] at h
-      rcases ih _ _ o h with h' | h'
-      · simp at h'
-        rcases h' with h' | h'
-        · exact Or.inl h'
-        · subst h'; exact Or.inr (State.setKids_shrinks s n _)
-      · exact Or.inr (Shrinks.trans (State.setKids_shrinks s n _) h')
+    simp only [deleteRoot] at h
+    rcases ih _ _ o h with h' | h'
+    · simp at h'
+      rcases h' with h' | h'
+      · exact Or.inl h'
+      · subst h'; exact Or.inr (State.setKids_shrinks s n _)
+    · exact Or.inr (Shrinks.trans (State.setKids_shrinks s n _) h')
 
 /-- A step of the revoke clears the root's first child, its children taking its place. -/
 theorem revoke_step_shrinks (s : State) (n : Nat) : Shrinks s ((s.detachAdopt n).eraseCap n) :=

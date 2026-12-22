@@ -21,6 +21,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "harness.h"
 
@@ -33,8 +34,11 @@ static size_t text_len, text_cap;
 static const struct thread *model_caller;
 static bool model_pending;
 static bool model_call;
+static bool model_paid; /* the step is a walker's, which another thread's call pays */
 static bool model_reported;
 static uint32_t model_pc;
+/* Where the state before the step begins and ends in the text. */
+static size_t before_at, before_end;
 
 void model_open(const char *path)
 {
@@ -201,7 +205,7 @@ static void put_machine(void)
         (unsigned)offsetof(struct thread, proc));
 }
 
-void model_begin(bool call)
+void model_begin(const struct thread *by, bool call)
 {
     if (model_out == NULL) {
         return;
@@ -210,14 +214,17 @@ void model_begin(bool call)
     model_pending = true;
     model_reported = false;
     model_call = call;
-    model_caller = core_self()->current;
+    model_caller = by;
+    model_paid = by != core_self()->current;
     const struct trap_frame *f = &model_caller->frame;
     model_pc = f->pc;
     put("step %s %u\n", call ? "call" : "fault", (unsigned)v2p(model_caller));
     put_machine();
     put("op %u %u %u %u %u %u\n", (unsigned)f->regs[REG_A7], (unsigned)f->regs[REG_A0], (unsigned)f->regs[REG_A1],
         (unsigned)f->regs[REG_A2], (unsigned)f->regs[REG_A3], (unsigned)f->regs[REG_A4]);
+    before_at = text_len;
     put_state();
+    before_end = text_len;
 }
 
 void model_end(void)
@@ -244,7 +251,16 @@ void model_end(void)
                 (unsigned)f->regs[REG_A2], (unsigned)f->regs[REG_A3], (unsigned)f->regs[REG_A4]);
         }
     }
+    size_t after_at = text_len;
     put_state();
+    /*
+     * A paid step that found its walk with nothing left took nothing, and is no step of the tree's;
+     * host_call holds the calls threads make to more.
+     */
+    if (model_paid && text_len - after_at == before_end - before_at &&
+        memcmp(text + after_at, text + before_at, before_end - before_at) == 0) {
+        return;
+    }
     fwrite(text, 1, text_len, model_out);
     fflush(model_out);
 }

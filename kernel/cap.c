@@ -70,9 +70,13 @@ static struct cap *ring_next(const struct cap *n)
     return (cap_next(n) & LINK_UP) ? node(cap_child(node(cap_next(n)))) : node(cap_next(n));
 }
 
-/* A node new to the tree has no child yet; a held one names its holder there instead, and never has one. */
+/*
+ * A node new to the tree, a unit its call made, as the link to its parent is another; see struct core.
+ * It has no child yet; a held one names its holder there instead, and never has one.
+ */
 static void make_childless(struct cap *n)
 {
+    core_self()->made++;
     if (!cap_held(n)) {
         cap_set_child(n, 0);
     }
@@ -86,6 +90,7 @@ void cap_attach(struct cap *parent, struct cap *n)
         cap_set_prev(n, 0);
         return;
     }
+    core_self()->made++;
     /* At the front of the ring; the last child keeps the link up to the parent. */
     if (cap_child(parent) == 0) {
         cap_set_next(n, v2p(parent) | LINK_UP);
@@ -117,6 +122,7 @@ static void attach_beside(struct cap *beside, struct cap *n)
         cap_set_prev(n, 0);
         return;
     }
+    core_self()->made++;
     splice_after(beside, n, n);
 }
 
@@ -222,20 +228,19 @@ static void detach(struct cap *n, bool adopt)
 
 uint32_t preempt_countdown;
 
-bool cap_stop_here(bool preempt)
+bool cap_stop_here(void)
 {
-    if (!preempt) {
-        return false;
-    }
     /* Asked at every place, where the host counts what the step took; see its intr_pending. */
     bool pending = intr_pending();
-    /* Too few steps for the call: whatever is pending waits for the rest; see WALK_STEPS. */
-    if (++core_self()->walk_steps < WALK_STEPS) {
-        return false;
+    struct core *core = core_self();
+    /* The one step this call is made for; see walks_pay in syscall.c. */
+    if (core->step_due) {
+        core->step_due = false;
+        return true;
     }
-    /* Every place past them counts, pending or not, so the host, where one always is, stops where QEMU does. */
+    /* Every place counts, pending or not, so the host, where one always is, stops where QEMU does. */
     if (preempt_countdown != 0 && --preempt_countdown == 0) {
-        core_self()->preempt_stopped = true;
+        core->preempt_stopped = true;
         return true;
     }
     return pending || core_notice_owed();
@@ -252,7 +257,16 @@ bool cap_revoke_step(struct cap *root)
     return true;
 }
 
-bool cap_revoke_below(struct cap *root, uint32_t through, bool preempt)
+/*
+ * Whether a call goes on past its walk, which has nothing left to take:
+ * not one made to pay a step of it, since the rest of the call is its own thread's to do; see walks_pay in syscall.c.
+ */
+static bool walk_over(void)
+{
+    return !core_self()->step_due;
+}
+
+bool cap_revoke_below(struct cap *root, const struct thread *t, uint32_t through)
 {
     /*
      * The first child goes and its children take its place at the front of the ring,
@@ -268,7 +282,7 @@ bool cap_revoke_below(struct cap *root, uint32_t through, bool preempt)
         struct cap *n = node(cap_child(root));
         struct pool *pool = node_pool(n);
         if (pool != NULL) {
-            if (!pool_destroy(pool, preempt)) {
+            if (!pool_destroy(pool)) {
                 return false;
             }
         } else {
@@ -281,26 +295,23 @@ bool cap_revoke_below(struct cap *root, uint32_t through, bool preempt)
          * the caller could not make the call again, so an interrupt must not decide how far it got.
          * A table slot of its process can only be cleared here, never filled, so the number still names the same slot.
          */
-        const struct cap *at = slot_at(core_self()->current, through);
+        const struct cap *at = slot_at(t, through);
         if (at == NULL || at->type == CAP_NONE) {
-            return true;
+            return walk_over();
         }
-        if (cap_child(root) != 0 && cap_stop_here(preempt)) {
+        if (cap_stop_here()) {
             return false;
         }
     }
-    return true;
+    return walk_over();
 }
 
-bool cap_delete(struct cap *n, bool preempt)
+bool cap_orphan(struct cap *n)
 {
     if (cap_next(n) != LINK_UP) {
-        detach(n, true);
-        clear_node(n);
         return true;
     }
     /*
-     * Below a root there is no ring to hand the children to: each becomes a root, one step at a time.
      * An Untyped makes nothing more, as those already roots lie in its memory
      * while another thread may take away those still below it.
      */
@@ -308,17 +319,24 @@ bool cap_delete(struct cap *n, bool preempt)
         untyped_set_going(n);
     }
     while (cap_child(n) != 0) {
-        LOOP_PAID(cap_delete, link, "a child below a root, which becomes a root itself");
+        LOOP_PAID(cap_orphan, link, "a child below a root, which becomes a root itself");
         struct cap *c = node(cap_child(n));
         detach(c, false);
         cap_set_next(c, LINK_UP);
         cap_set_prev(c, 0);
-        if (cap_child(n) != 0 && cap_stop_here(preempt)) {
+        if (cap_stop_here()) {
             return false;
         }
     }
-    clear_node(n);
     return true;
+}
+
+void cap_delete(struct cap *n)
+{
+    if (cap_next(n) != LINK_UP) {
+        detach(n, true);
+    }
+    clear_node(n);
 }
 
 int cap_clear(struct captable *table, uint32_t slot)
@@ -326,8 +344,12 @@ int cap_clear(struct captable *table, uint32_t slot)
     if (slot >= table->nslots) {
         return KERR_INVALID_CAP;
     }
-    if (table->slots[slot].type != CAP_NONE && !cap_delete(&table->slots[slot], true)) {
-        return KERR_PREEMPTED;
+    struct cap *n = &table->slots[slot];
+    if (n->type != CAP_NONE) {
+        if (!cap_orphan(n) || !walk_over()) {
+            return KERR_PREEMPTED;
+        }
+        cap_delete(n);
     }
     return KERR_OK;
 }

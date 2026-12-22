@@ -268,7 +268,7 @@ void board_watchdog(uint32_t us)
     (void)us;
 }
 
-/* The units there were at the last place a walk may stop, or as the call began; see host_call. */
+/* The units there were at the last place a walk may stop, or as the call, or the step it paid, began; see host_call. */
 static long walk_units;
 
 static long units_now(void)
@@ -282,10 +282,23 @@ static long units_now(void)
     return sum;
 }
 
+/* The walker whose walk a call last paid a step of, NULL for none, and the units there were before the step. */
+static const struct thread *stepped;
+static long stepped_from;
+
+/* How many threads' walks wait to go on. */
+static long walkers_now(void)
+{
+    long n = 0;
+    for (paddr_t at = walkers; at != 0; at = ((const struct thread *)p2v(at))->queue_next == walkers ? 0 : ((const struct thread *)p2v(at))->queue_next) {
+        n++;
+    }
+    return n;
+}
+
 /*
- * The worst case: every preemptible call stops at its first place, past the steps WALK_STEPS asks of it.
- * The kernel asks at every place a walk may stop, after each step, which must have taken a unit away:
- * the pace of WALK_STEPS bounds a call's units only through that.
+ * The worst case: every preemptible call stops at its first place.
+ * The kernel asks at every place a walk may stop, after each step, which must have taken a unit away.
  */
 bool intr_pending(void)
 {
@@ -457,6 +470,8 @@ struct thread *host_boot(void)
     watchdog = (struct watchdog){ 0 };
     debug_trace = false;
     preempt_countdown = 0;
+    walkers = 0;
+    stepped = NULL;
     pmp_init();
     process_fence();
     irq_init();
@@ -531,6 +546,45 @@ static void host_leave(void)
 }
 
 /*
+ * A walk waits until a step finds nothing left to take, so one that took something waits on,
+ * unless it took what its thread makes the call with.
+ */
+static void walk_stepped(void)
+{
+    const struct thread *w = stepped;
+    stepped = NULL;
+    if (w == NULL || units_now() == stepped_from || object_find(v2p(w)) != &w->hdr || w->state != THREAD_READY ||
+        w->queue_next != 0) {
+        return;
+    }
+    const struct cap *through = slot_at(w, w->frame.regs[REG_A0]);
+    if (through != NULL && through->type != CAP_NONE) {
+        fprintf(stderr, "invariant violated: a walk with steps left waits no more\n");
+        host_violated();
+    }
+}
+
+/*
+ * The call is over, and so is what its caller may do:
+ * a step it pays of a walk is the walker's call, stopped after the step, and is checked as that.
+ */
+void host_walk_step(const struct thread *walker)
+{
+    walk_stepped();
+    stepped = walker;
+    stepped_from = units_now();
+#ifdef RVUOS_WORK
+    work_end();
+    work_count();
+#endif
+    model_end();
+    history_end();
+    walk_units = units_now();
+    history_begin(walker, true);
+    model_begin(walker, true);
+}
+
+/*
  * A trap of the running thread, a call or a fault, between the checks every trap gets,
  * and what the trap does on its way back, which the self-check of the next call holds;
  * then the traps of the cores it interrupted.
@@ -538,13 +592,14 @@ static void host_leave(void)
 static void host_trap(bool call)
 {
     core_enter();
-    history_begin(call);
-    model_begin(call);
+    history_begin(core_self()->current, call);
+    model_begin(core_self()->current, call);
 #ifdef RVUOS_WORK
     work_begin();
 #endif
     if (call) {
         syscall_dispatch(core_self()->current);
+        walk_stepped();
     } else {
         fault_dispatch(core_self()->current);
     }
@@ -672,7 +727,7 @@ static unsigned host_actor(void)
 /*
  * The running thread makes the call its registers hold, a record's when `record`,
  * after which the thread drains the log.
- * The host stops every restartable call at each place it may, past WALK_STEPS steps,
+ * The host stops every restartable call at each place it may,
  * and the thread makes it again at once, as it would once the interrupt is taken;
  * after a stop OP_TEST_PREEMPT armed it stands at its ecall, since another thread may run first.
  */
@@ -692,24 +747,32 @@ static void host_call(bool record)
         uint32_t pc = f->pc;
         uint64_t clock = sched_trace_clock;
         long before = units_now();
+        long waited = walkers_now();
         walk_units = before;
         host_trap(true);
-        /*
-         * A step of a walk takes a unit away, intr_pending holds, and the walks of a call stop only after WALK_STEPS,
-         * while no call makes more than WALK_MAKES: so a walk made again whenever it stops ends,
-         * one call of each other core between two of its own; see DESIGN.md, "What a holder gave, it takes back".
-         */
         long made = units_now() - before;
+        /* A step the call paid may have ended the destroy of the pool its caller lay in. */
+        if (object_find(v2p(caller)) != &caller->hdr) {
+            return;
+        }
         stopped = f->pc == pc;
         /* Under tracing only OP_TEST_TICK moves time, and the step of the clock an armed stop lands. */
         bool armed = debug_trace && sched_trace_clock != clock && op != OP_TEST_TICK;
-        if (stopped && -made < WALK_STEPS) {
-            fprintf(stderr, "invariant violated: a call was preempted having taken %ld away, short of %d\n", -made,
-                    WALK_STEPS);
+        if (stopped && made >= 0) {
+            fprintf(stderr, "invariant violated: a call was preempted having taken nothing away\n");
             host_violated();
         }
-        if (made > WALK_MAKES) {
-            fprintf(stderr, "invariant violated: a call made %ld, beyond WALK_MAKES, %d\n", made, WALK_MAKES);
+        /*
+         * While a walk waits to go on, no call leaves more than it found, the walkers counted with the units,
+         * and the walk's own call takes a unit each time, as above, so it is made again as many times at most as there are;
+         * see DESIGN.md, "What a holder gave, it takes back".
+         */
+        if (walkers != 0 && made + walkers_now() > waited) {
+            fprintf(stderr, "invariant violated: a call left more than it found while a walk waited to go on\n");
+            host_violated();
+        }
+        if (core_self()->made > CALL_MAKES) {
+            fprintf(stderr, "invariant violated: a call made %u, beyond CALL_MAKES, %d\n", (unsigned)core_self()->made, CALL_MAKES);
             host_violated();
         }
         if (armed && !stopped) {

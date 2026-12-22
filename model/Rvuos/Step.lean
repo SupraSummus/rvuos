@@ -150,16 +150,14 @@ def revokeLoop (m : Machine) (t slot root : Nat) (r : List Nat) :
             | none => true
             | some x => (s'.cap? x).isNone
           if gone then some (acc ++ [finish s' r])
-          else if (s'.kidsOf root).isEmpty then revokeLoop m t slot root r fuel s' acc
           else revokeLoop m t slot root r fuel s' (acc ++ [⟨s', .again⟩])
 
 /-- `cap_delete` of a root: each child becomes a root, a step each, before the node goes. -/
 def deleteRoot (n : Nat) (r : List Nat) : List Nat → State → List Outcome → List Outcome
   | [], s, acc => acc ++ [finish (s.eraseCap n) r]
-  | [_], s, acc => acc ++ [finish ((s.setKids n []).eraseCap n) r]
-  | _ :: k :: ks, s, acc =>
-    let s' := s.setKids n (k :: ks)
-    deleteRoot n r (k :: ks) s' (acc ++ [⟨s', .again⟩])
+  | _ :: ks, s, acc =>
+    let s' := s.setKids n ks
+    deleteRoot n r ks s' (acc ++ [⟨s', .again⟩])
 
 section
 variable (m : Machine) (s : State)

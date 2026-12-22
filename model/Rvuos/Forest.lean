@@ -575,20 +575,13 @@ theorem deleteRoot_forest (n : Nat) (r : List Nat) (ks : List Nat) :
       split at hq
       · exact h.not_self (hsub n hq)
       · exact hroot q hq
-    cases xs with
-    | nil =>
-      simp [deleteRoot] at ho
-      rcases ho with ho | ho
-      · exact Or.inl ho
-      · subst ho; exact Or.inr (h'.eraseCap hroot' (by simp [State.kidsOf_setKids]))
-    | cons k ks =>
-      simp only [deleteRoot] at ho
-      rcases ih _ _ o h' (by simp [State.kidsOf_setKids]) hroot' ho with h'' | h''
-      · simp at h''
-        rcases h'' with h'' | h''
-        · exact Or.inl h''
-        · subst h''; exact Or.inr h'
-      · exact Or.inr h''
+    simp only [deleteRoot] at ho
+    rcases ih _ _ o h' (by simp [State.kidsOf_setKids]) hroot' ho with h'' | h''
+    · simp at h''
+      rcases h'' with h'' | h''
+      · exact Or.inl h''
+      · subst h''; exact Or.inr h'
+    · exact Or.inr h''
 
 /-- `cap_revoke_below`'s loop: a forest at every step. -/
 theorem revokeLoop_forest (m : Machine) (t slot root : Nat) (r : List Nat) :

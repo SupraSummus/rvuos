@@ -7,7 +7,7 @@ Witness: fuzz lend-borrower-dies
 diff --git a/kernel/sched.c b/kernel/sched.c
 --- a/kernel/sched.c
 +++ b/kernel/sched.c
-@@ -846,7 +846,7 @@ bool sched_forget(struct obj_header *o, bool preempt)
+@@ -1198,7 +1198,7 @@ bool sched_forget(struct obj_header *o)
           * A thread that lends it its time named it in its call, which can no longer be answered.
           * Its progress is the ring: a stop leaves the rest lending to a thread still whole.
           */

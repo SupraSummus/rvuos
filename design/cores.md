@@ -38,9 +38,9 @@ A process's regions of RAM are Shareable too, so a thread's pair reaches the oth
 which the demo checks by adding to one word from both.
 QEMU's pair reaches every core whatever the memory, so only silicon tells either missing.
 That is bounded by goal 4 but for the walks,
-and a walk asks between two steps whether another core waits, as it asks whether an interrupt is pending,
+and a walk asks after every step whether another core waits, as it asks whether an interrupt is pending,
 so it stops for the waiting core as for an interrupt and is made again after; see "Bounded work".
-A core waits for the lock at most `WALK_STEPS` steps of each other core, as decision 43 says.
+So a core waits for the lock at most as long as one call of each other core takes, or one step of its walk.
 A core that stalls gives the lock up while it waits for an interrupt.
 On ARM a core that waits on another, for the lock or for a trap to begin, waits in `wfe` until the other signals with `sev`,
 as ARM's spin waits do; a hart spins.

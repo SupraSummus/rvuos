@@ -14,7 +14,7 @@ diff --git a/kernel/process.c b/kernel/process.c
      }
      /* Nothing is derived from a table slot, so it leaves the tree as a leaf, and the table stays where it is. */
      if (proc->tables[index].type != CAP_NONE) {
--        cap_delete(&proc->tables[index], false);
+-        cap_delete(&proc->tables[index]);
 +        proc->tables[index] = (struct cap){ 0 };
      }
      return KERR_OK;

@@ -10,12 +10,12 @@ Witness: fuzz-work destroy-wakes-waiters
 diff --git a/kernel/sched.c b/kernel/sched.c
 --- a/kernel/sched.c
 +++ b/kernel/sched.c
-@@ -320,7 +320,7 @@ bool sched_forget(struct obj_header *o, bool preempt)
+@@ -1158,7 +1158,7 @@ bool sched_forget(struct obj_header *o)
              t->frame.regs[REG_A0] = KERR_INVALID_CAP;
              t->frame.regs[REG_A1] = 0;
              sched_ready(t);
--            if (ntfn->waiters != 0 && cap_stop_here(preempt)) {
-+            if (ntfn->waiters == 0 && cap_stop_here(preempt)) {
+-            if (cap_stop_here()) {
++            if (ntfn->waiters == 0 && cap_stop_here()) {
                  return false;
              }
          }

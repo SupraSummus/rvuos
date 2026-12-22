@@ -71,6 +71,7 @@ void sched_watchdog(uint64_t deadline)
  * A ring is a list of objects, each linked to the next and the one before by their physical addresses,
  * through two words of each that lie side by side, headed by the oldest, so the newest is that one's previous.
  * A notification's waiters are a ring of threads, through their queue_next and queue_prev, while they wait,
+ * the walkers another through the same two, since a thread at a call to make again waits on nothing,
  * a borrower's lenders one through their lend_next and lend_prev,
  * and each of a core's queues a ring of places, through theirs, while their threads are ready and their turn is nowhere.
  */
@@ -123,9 +124,22 @@ static void ring_remove(paddr_t *head, paddr_t self, size_t off)
 
 void sched_wait(struct thread *t, struct notification *ntfn)
 {
+    core_self()->made++;
     ring_push(&ntfn->waiters, v2p(t), WAITERS);
     t->waiting_on = v2p(&ntfn->hdr);
     t->state = THREAD_WAITING;
+}
+
+paddr_t walkers;
+
+void sched_walk_wait(struct thread *t)
+{
+    ring_push(&walkers, v2p(t), WAITERS);
+}
+
+void sched_walk_end(struct thread *t)
+{
+    ring_remove(&walkers, v2p(t), WAITERS);
 }
 
 static void unlend(struct thread *t);
@@ -647,7 +661,7 @@ void sched_bind(struct place *p, uint32_t first, uint32_t count, uint8_t rights,
     p->span = span_code(span);
     struct cap *b = place_time(p);
     if (b->type != CAP_NONE) {
-        cap_delete(b, false);
+        cap_delete(b);
     }
     *b = cap_to_time(first, count, rights);
     b->b = held_word(v2p(place_thread(p)), 0);
@@ -703,7 +717,8 @@ void sched_unbind(struct cap *bound)
 /*
  * Stop a thread that is not stopped, the stop's and the loss of a process's alike, which its caller settles.
  * A waiting one leaves its notification's waiters and lends nothing any more,
- * and goes back to the call it waited in, which wrote no register, so a resume makes the call again.
+ * and goes back to the call it waited in, which wrote no register, so a resume makes the call again;
+ * one whose walk stopped leaves the walkers, as others take steps for a ready thread alone.
  * Another core that runs it traps first, marked to drop the trap; whether one has, see core_thread_stopped.
  */
 static bool thread_stop(struct thread *t)
@@ -711,6 +726,8 @@ static bool thread_stop(struct thread *t)
     if (t->state == THREAD_WAITING) {
         unwait(t);
         t->frame.pc -= CALL_SIZE;
+    } else {
+        sched_walk_leave(t);
     }
     t->state = THREAD_STOPPED;
     return core_thread_stopped(t);
@@ -1122,7 +1139,7 @@ struct irq *line_binding(uint32_t line)
     return line_irq[line] != 0 ? p2v(line_irq[line]) : NULL;
 }
 
-bool sched_forget(struct obj_header *o, bool preempt)
+bool sched_forget(struct obj_header *o)
 {
     switch (o->type) {
     case CAP_NOTIFICATION: {
@@ -1139,7 +1156,7 @@ bool sched_forget(struct obj_header *o, bool preempt)
             t->frame.regs[REG_A0] = KERR_INVALID_CAP;
             t->frame.regs[REG_A1] = 0;
             sched_ready(t);
-            if (ntfn->waiters != 0 && cap_stop_here(preempt)) {
+            if (cap_stop_here()) {
                 return false;
             }
         }
@@ -1187,7 +1204,7 @@ bool sched_forget(struct obj_header *o, bool preempt)
             l->frame.regs[REG_A0] = KERR_INVALID_CAP;
             l->frame.regs[REG_A1] = 0;
             sched_ready(l);
-            if (t->lenders != 0 && cap_stop_here(preempt)) {
+            if (cap_stop_here()) {
                 return false;
             }
         }
@@ -1418,7 +1435,7 @@ static void spare_end(struct core *core)
 void sched_call_end(void)
 {
     struct core *core = core_self();
-    if (core->current->state != THREAD_READY) {
+    if (core->current == NULL || core->current->state != THREAD_READY) {
         sched_run_next();
     } else {
         spare_end(core);

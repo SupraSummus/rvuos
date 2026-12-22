@@ -426,8 +426,6 @@ what is left:
 
 ## Verification
 
-- `walk_ends` takes as given that each other core makes one call at most between two calls of a walk, as the ticket lock orders them;
-  no check holds it, as the host runs its cores in the turns its input gives.
 - No check holds a promise over a run, nor one across two runs; see "What no check reaches".
   A search of `model-check` for a state it comes back to with a call still to make would find walks like those decision 43 ends
   from every state a trace passes, not only from one written down, but needs a depth of six where the default is two.

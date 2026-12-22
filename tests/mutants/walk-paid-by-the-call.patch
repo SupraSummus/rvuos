@@ -1,0 +1,19 @@
+A call that makes something takes one step of a waiting walk, however much it made,
+so a copy, a node and a link, puts back twice what it takes.
+
+Caught-by: fuzz fuzz-pmp8 fuzz-rp2350 fuzz-smp2 fuzz-work qemu-replay
+Report: a call left more than it found while a walk waited to go on
+Witness: fuzz delete-root-paid
+
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -1488,7 +1488,7 @@ static int dispatch(struct thread *t, uint32_t op, uint32_t slot, uint32_t *arg)
+  */
+ __attribute__((noinline)) static void walks_pay(struct core *core)
+ {
+-    for (uint32_t i = 0; i < core->made && walkers != 0; i++) {
++    for (uint32_t i = 0; i < 1 && core->made != 0 && walkers != 0; i++) {
+         LOOP_BOUND(CALL_MAKES);
+         struct thread *w = p2v(walkers);
+ #ifdef RVUOS_HOST
