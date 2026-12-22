@@ -1002,19 +1002,22 @@ until the maintainer decides otherwise.
     A walk keeps its progress in the tree alone,
     so a thread with two capabilities where it goes could put back between two of its calls what a step took,
     and the walk was made again for ever.
-    Now nothing anyone makes puts off the end of a walk,
-    however many threads make things, on whichever core, and however little of the processor the walk's own thread has;
+    Now a walk ends however many threads make things, on whichever core, and however little of the processor its own thread has;
     `walk_ends` proves it of the model.
     A step another thread pays is the walk's own call, made once more for a step alone,
     so there is one walk and no second way to do it, no worker and nothing recorded of where a walk stands;
     a waiting walk is its thread, on a ring through two links a ready thread does not use.
     Who pays takes steps alone, and the walk's thread finishes its call itself,
     so no call has a result to keep for its thread, and a bind binds only for the thread that asked.
-    It costs a call that makes something up to `CALL_MAKES` steps, only while a walk waits,
-    which may be another process's; every call pays a few instructions to see that none does.
-    A walk whose last step is taken waits no more, though its thread has yet to make its call again.
-    From then on only a thread that can derive from the capability the walk was made below makes anything there,
-    and such a thread could as well do it once the call has returned.
+    It costs a call that makes something up to `CALL_MAKES` steps while a walk waits,
+    a walk it may have nothing to do with, so a thread spends some of its own time on another process's revoke,
+    but never more than a step for each thing it made;
+    every call pays a few instructions to see that no walk waits.
+    A walk whose last step is taken waits no more, though its thread has yet to make its call again:
+    kept first, it would take every payment, and the walks behind it none.
+    From then on a thread that can derive from the very capability the walk was made below may put something there unpaid,
+    and with the luck of an interrupt at each call put the end off again.
+    Such a thread shares that very slot with the one that revokes, so nothing lent to another is put back so.
     Weighed:
     - **A pace**: a walk stops only after more steps than the calls of the other cores can put back.
       It bounds a run only if each other core makes one call between two of the walk's,

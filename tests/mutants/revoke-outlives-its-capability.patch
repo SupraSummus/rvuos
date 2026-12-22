@@ -15,6 +15,6 @@ diff --git a/kernel/cap.c b/kernel/cap.c
          const struct cap *at = slot_at(t, through);
 -        if (at == NULL || at->type == CAP_NONE) {
 +        if (at == NULL) {
-             return walk_over();
+             return goes_on();
          }
          if (cap_stop_here()) {

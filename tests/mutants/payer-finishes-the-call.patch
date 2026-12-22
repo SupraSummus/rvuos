@@ -11,7 +11,7 @@ diff --git a/kernel/cap.c b/kernel/cap.c
 +++ b/kernel/cap.c
 @@ -263,7 +263,7 @@ bool cap_revoke_step(struct cap *root)
   */
- static bool walk_over(void)
+ static bool goes_on(void)
  {
 -    return !core_self()->step_due;
 +    return true;

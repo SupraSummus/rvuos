@@ -290,8 +290,13 @@ static long stepped_from;
 static long walkers_now(void)
 {
     long n = 0;
-    for (paddr_t at = walkers; at != 0; at = ((const struct thread *)p2v(at))->queue_next == walkers ? 0 : ((const struct thread *)p2v(at))->queue_next) {
+    paddr_t at = walkers;
+    while (at != 0) {
         n++;
+        at = ((const struct thread *)p2v(at))->queue_next;
+        if (at == walkers) {
+            break;
+        }
     }
     return n;
 }
@@ -750,7 +755,7 @@ static void host_call(bool record)
         long waited = walkers_now();
         walk_units = before;
         host_trap(true);
-        long made = units_now() - before;
+        long left = units_now() - before;
         /* A step the call paid may have ended the destroy of the pool its caller lay in. */
         if (object_find(v2p(caller)) != &caller->hdr) {
             return;
@@ -758,7 +763,7 @@ static void host_call(bool record)
         stopped = f->pc == pc;
         /* Under tracing only OP_TEST_TICK moves time, and the step of the clock an armed stop lands. */
         bool armed = debug_trace && sched_trace_clock != clock && op != OP_TEST_TICK;
-        if (stopped && made >= 0) {
+        if (stopped && left >= 0) {
             fprintf(stderr, "invariant violated: a call was preempted having taken nothing away\n");
             host_violated();
         }
@@ -767,8 +772,13 @@ static void host_call(bool record)
          * and the walk's own call takes a unit each time, as above, so it is made again as many times at most as there are;
          * see DESIGN.md, "What a holder gave, it takes back".
          */
-        if (walkers != 0 && made + walkers_now() > waited) {
+        if (walkers != 0 && left + walkers_now() > waited) {
             fprintf(stderr, "invariant violated: a call left more than it found while a walk waited to go on\n");
+            host_violated();
+        }
+        /* What a call pays for is what the kernel counted, so whatever makes a unit counts it, a walk waiting or not. */
+        if (left > (long)core_self()->made) {
+            fprintf(stderr, "invariant violated: a call made something it did not count\n");
             host_violated();
         }
         if (core_self()->made > CALL_MAKES) {

@@ -710,7 +710,8 @@ static inline struct pool *node_pool(const struct cap *n)
  * then clear the pool's node and zero the descriptor.
  * It may stop between two steps, see cap_stop_here, and return false,
  * the pool dying and the rest of the work kept in it; see DESIGN.md, "Bounded work".
- * The caller has checked that the running thread and its process's tables do not live in the pool.
+ * The caller has checked that the thread whose call it is and its process's tables do not live in the pool;
+ * one that pays a step of the call may, and is gone then; see walks_pay in syscall.c.
  */
 bool pool_destroy(struct pool *pool);
 

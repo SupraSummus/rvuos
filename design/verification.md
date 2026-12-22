@@ -360,13 +360,15 @@ in units, the nodes, links, objects and waiters `host_units` counts, and the wal
 - **No call leaves more than it found while a walk waits.**
   A call that makes something takes as many steps of the walks that wait, the longest waiting first,
   and a walk no step is left of waits no more, which counts as one.
+  The kernel counts what a call makes where it makes it, and the host holds every call to that count, a walk waiting or not.
 - **A walk with steps left waits.**
   Who pays for a step of it gives it up only with nothing left to take.
 
 So the walk's thread makes its call again no more times than there were units and walks waiting as it began to wait.
 `walk_ends`, in `model/Rvuos/Paid.lean`, proves it of the model; see "The model".
-Once a walk is emptied by others it waits no more, and only a thread that can derive from what it was made below fills it again;
-decision 43 says why that is no way around it, and what was weighed.
+The promise ends where others have emptied the walk: it waits no more, though its thread has yet to make its call again,
+and a thread that can derive from what the walk was made below may fill it again unpaid.
+Decision 43 says why, and what was weighed.
 The seeds `revoke-paid`, `destroy-paid`, `delete-root-paid` and `bind-paid` replay such walks,
 `OP_TEST_PREEMPT` stopping each after one step and the other thread's calls taking the rest,
 and in `payer-destroyed` the walk takes the thread that pays for it.

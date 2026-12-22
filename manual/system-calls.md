@@ -116,6 +116,9 @@ So it also pays for it:
 
 So the call ends even if its thread gets little time.
 
+One kind of thread can still put the end off: one that can use the same table slot the call clears below.
+It can make something new below that slot again and again.
+
 ### 6.2 Status codes
 
 | Code | Name | Meaning |

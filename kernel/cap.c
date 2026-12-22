@@ -261,7 +261,7 @@ bool cap_revoke_step(struct cap *root)
  * Whether a call goes on past its walk, which has nothing left to take:
  * not one made to pay a step of it, since the rest of the call is its own thread's to do; see walks_pay in syscall.c.
  */
-static bool walk_over(void)
+static bool goes_on(void)
 {
     return !core_self()->step_due;
 }
@@ -297,13 +297,13 @@ bool cap_revoke_below(struct cap *root, const struct thread *t, uint32_t through
          */
         const struct cap *at = slot_at(t, through);
         if (at == NULL || at->type == CAP_NONE) {
-            return walk_over();
+            return goes_on();
         }
         if (cap_stop_here()) {
             return false;
         }
     }
-    return walk_over();
+    return goes_on();
 }
 
 bool cap_orphan(struct cap *n)
@@ -346,7 +346,7 @@ int cap_clear(struct captable *table, uint32_t slot)
     }
     struct cap *n = &table->slots[slot];
     if (n->type != CAP_NONE) {
-        if (!cap_orphan(n) || !walk_over()) {
+        if (!cap_orphan(n) || !goes_on()) {
             return KERR_PREEMPTED;
         }
         cap_delete(n);

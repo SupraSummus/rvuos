@@ -1478,9 +1478,9 @@ static int dispatch(struct thread *t, uint32_t op, uint32_t slot, uint32_t *arg)
  * see DESIGN.md, "What a holder gave, it takes back".
  *
  * A walk's place is in the tree and its call in its thread's registers, so a step of it is that call made once more,
- * for a step alone: cap_stop_here stops it there, and with nothing left to take walk_over does,
+ * for a step alone: cap_stop_here stops it there, and with nothing left to take goes_on does,
  * and the rest of the call is its thread's own.
- * A walk no step is left of waits no more, which counts as a step, so that this ends.
+ * A walk no step is left of waits no more, which counts as a step, or it would take every payment and the walks behind it none.
  * A thread leaves its call only by making it, but code someone changed under it may have left other registers,
  * so only a call that walks is made for it, one the thread could make itself.
  *
