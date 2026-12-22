@@ -87,6 +87,8 @@ void host_units(unsigned out[UNITS]);
  */
 void history_begin(const struct thread *by, bool call);
 void history_end(void);
+/* A walk took a step within the call. */
+void history_step(void);
 
 /*
  * Around each call, or fault: write the state of the derivation tree before it and after it,

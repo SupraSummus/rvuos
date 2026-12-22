@@ -152,6 +152,18 @@ def revokeLoop (m : Machine) (t slot root : Nat) (r : List Nat) :
           if gone then some (acc ++ [finish s' r])
           else revokeLoop m t slot root r fuel s' (acc ++ [⟨s', .again⟩])
 
+/--
+A revoke of `n` steps at most, 0 for no limit: of the outcomes of one without, the `n`th or the last.
+It is made once, so where the walk would stop to be made again it says whether something is left.
+-/
+def revokeSome (n root : Nat) (r : List Nat) (outs : List Outcome) : List Outcome :=
+  if n == 0 then outs
+  else match (outs.take n).getLast? with
+    | none => []
+    | some o =>
+      if o.ret == .again && !(o.st.kidsOf root).isEmpty then [⟨o.st, .regs (kMore :: r.drop 1)⟩]
+      else [finish o.st r]
+
 /-- `cap_delete` of a root: each child becomes a root, a step each, before the node goes. -/
 def deleteRoot (n : Nat) (r : List Nat) : List Nat → State → List Outcome → List Outcome
   | [], s, acc => acc ++ [finish (s.eraseCap n) r]
@@ -194,12 +206,15 @@ def capDelete (table : Obj) (r : List Nat) : Answer :=
 
 /-- `OP_CAP_REVOKE`: below an Untyped that holds what the caller runs on, none. -/
 def capRevoke (t slot : Nat) (table : Obj) (r : List Nat) : Answer :=
-  match capLookup s table (reg r 1) with
+  if reg r 2 > revokeSteps then .error kInvalidArg
+  else match capLookup s table (reg r 1) with
   | .error k => .error k
   | .ok c =>
     let a := BitVec.ofNat 32 c.a
     if c.type == capUntyped && holdsCaller m s t table (blockBase a).toNat (blockSize a).toNat then .error kState
-    else .ok (revokeLoop m t slot (nodeAt table (reg r 1)) r (s.caps.length + 1) s [])
+    else
+      let root := nodeAt table (reg r 1)
+      .ok ((revokeLoop m t slot root r (s.caps.length + 1) s []).map (revokeSome (reg r 2) root r))
 
 /-- A capability table: copy, derive, move, delete and revoke. -/
 def opCaptable (t slot op : Nat) (table : Obj) (r : List Nat) : Answer :=

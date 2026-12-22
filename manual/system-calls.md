@@ -90,7 +90,7 @@ Where `a4`, `a5` and `a6` are not read, they are not checked.
 The work of some calls grows with the derivation tree or with a pool.
 These calls can be interrupted and made again:
 
-- `OP_CAP_REVOKE`,
+- `OP_CAP_REVOKE` without a limit,
 - `OP_CAP_DELETE` of a root with capabilities below it,
 - `OP_IRQ_BIND`, `OP_ROUTE_BIND` and `OP_DMA_BIND`.
 
@@ -133,6 +133,7 @@ It can make something new below that slot again and again.
 | 7 | `KERR_OVERLAP` | a region overlaps another region installed in the same process; on the ESP32-C6, also a region that touches another one, as `OP_PROCESS_INSTALL` says; or the line or channel is already bound |
 | 8 | `KERR_LIMIT` | a fixed kernel limit was hit, such as a thread's places |
 | 9 | `KERR_STATE` | the object is not in a state that allows this |
+| 10 | `KERR_MORE` | a revoke with a limit left something below the slot |
 
 ### 6.3 Operations on `Print`, `Halt` and `Test`
 
@@ -320,6 +321,9 @@ Clears everything below a slot (section 5.2), and leaves the slot itself.
 
 - `a1`: the slot, in the invoked table.
   It must hold a capability.
+- `a2`: the limit, the largest number of steps to take, from 1 to `REVOKE_STEPS` (5).
+  Zero means no limit.
+  A step is small: for example, it clears one capability, frees one object of a pool, or wakes one waiting thread.
 
 The revoke has these effects:
 
@@ -336,10 +340,15 @@ or the capability that the call is made through.
 The revoke then ends there and returns `KERR_OK`.
 The rest below the slot stays, for another call to revoke.
 
-The call may be made again (section 6.1).
+Without a limit, the call may be made again (section 6.1).
+With a limit, it is made once, and no interrupt stops it.
+Section 5.2 says when to use a limit.
 
 Errors:
 
+- `KERR_MORE`: the revoke took as many steps as the limit, and something is left below the slot.
+  The next revoke of the slot goes on from there.
+- `KERR_INVALID_ARG`: the limit is above `REVOKE_STEPS`.
 - `KERR_INVALID_CAP`: the slot is empty.
 - `KERR_STATE`: the slot is an Untyped, and one of these lies in its memory:
   the calling thread, its process, a table that the process mounts, or the invoked table.

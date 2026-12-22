@@ -124,8 +124,10 @@ theorem capDelete_shrinks {s : State} {table : Obj} {r : List Nat} {outs : List 
 theorem capRevoke_shrinks {m : Machine} {s : State} {t slot : Nat} {table : Obj} {r : List Nat}
     {outs : List Outcome} (h : capRevoke m s t slot table r = .ok (some outs)) : ∀ o ∈ outs, Shrinks s o.st := by
   intro o ho
-  obtain ⟨_, _, h⟩ := capRevoke_ok h
-  rcases revokeLoop_shrinks m t _ _ r _ s [] _ h o ho with h' | h'
+  obtain ⟨_, _, _, h, of⟩ := capRevoke_ok h
+  obtain ⟨o', ho', e, -⟩ := of o ho
+  rw [e]
+  rcases revokeLoop_shrinks m t _ _ r _ s [] _ h o' ho' with h' | h'
   · simp at h'
   · exact h'
 

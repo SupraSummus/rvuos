@@ -8,10 +8,10 @@ Witness: fuzz bind-paid
 diff --git a/kernel/syscall.c b/kernel/syscall.c
 --- a/kernel/syscall.c
 +++ b/kernel/syscall.c
-@@ -1507,7 +1507,6 @@ __attribute__((noinline)) static void walks_pay(struct core *core)
+@@ -1521,7 +1521,6 @@ __attribute__((noinline)) static void walks_pay(struct core *core)
          }
-         if (core->step_due) {
-             core->step_due = false;
+         if (core->steps_due != 0) {
+             core->steps_due = 0;
 -            sched_walk_leave(w);
          }
      }

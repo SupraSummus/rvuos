@@ -39,6 +39,7 @@ enum arg_kind {
     ARG_DELAY,        /* microseconds */
     ARG_FLAGS,        /* OP_IRQ_SET's */
     ARG_STEPS,        /* OP_TEST_PREEMPT's */
+    ARG_LIMIT,        /* OP_CAP_REVOKE's: 0 for no limit */
     ARG_ADDRESS,      /* of a load or a store */
     ARG_END,          /* a Route's end, ROUTE_EVENT or ROUTE_TASK, OP_ROUTE_SET's on or off, or a Dma's end */
     ARG_NAME,         /* an end within a frame, as the board names it */
@@ -107,7 +108,7 @@ static const struct op_info op_table[OP_COUNT] = {
     OP(OP_IRQ_BIND, CAP_IRQ_LINE, CAP_IRQ, ARG_POOL, ARG_NOTIFICATION, ARG_DST),
     OP(OP_IRQ_SET, CAP_IRQ, 0, ARG_BITS, ARG_DELAY, ARG_FLAGS),
     OP(OP_TEST_IRQ, CAP_TEST, 0, ARG_LINE, ARG_NONE, ARG_NONE),
-    OP(OP_CAP_REVOKE, CAP_CAPTABLE, 0, ARG_SLOT_INVOKED, ARG_NONE, ARG_NONE),
+    OP(OP_CAP_REVOKE, CAP_CAPTABLE, 0, ARG_SLOT_INVOKED, ARG_LIMIT, ARG_NONE),
     OP(OP_CAP_DERIVE, CAP_CAPTABLE, 0, ARG_DST_INVOKED, ARG_ANY, ARG_RIGHTS),
     OP(OP_CLOCK_READ, CAP_CLOCK, 0, ARG_NONE, ARG_NONE, ARG_NONE),
     OP(OP_TIME_CARVE, CAP_TIME, CAP_TIME, ARG_OFFSET, ARG_COUNT, ARG_DST),

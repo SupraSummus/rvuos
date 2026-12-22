@@ -316,6 +316,7 @@ bool intr_pending(void)
         host_violated();
     }
     walk_units = now;
+    history_step();
     return true;
 }
 

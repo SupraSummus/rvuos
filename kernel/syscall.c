@@ -160,6 +160,9 @@ static int op_captable(struct thread *t, uint32_t slot, const struct cap *cap,
     case OP_CAP_DELETE:
         return cap_clear(table, arg[1]);
     case OP_CAP_REVOKE: {
+        if (arg[2] > REVOKE_STEPS) {
+            return KERR_INVALID_ARG;
+        }
         struct cap c;
         int err = cap_lookup(table, arg[1], &c);
         if (err != KERR_OK) {
@@ -169,7 +172,18 @@ static int op_captable(struct thread *t, uint32_t slot, const struct cap *cap,
         if (c.type == CAP_UNTYPED && holds_caller(t, table, block_base(&c), block_size(&c))) {
             return KERR_STATE;
         }
-        return cap_revoke_below(&table->slots[arg[1]], t, slot) ? KERR_OK : KERR_PREEMPTED;
+        struct cap *root = &table->slots[arg[1]];
+        /* A call made to pay a step of its walk is for that one alone. */
+        struct core *core = core_self();
+        if (arg[2] == 0 || core->steps_due != 0) {
+            return cap_revoke_below(root, t, slot) ? KERR_OK : KERR_PREEMPTED;
+        }
+        core->steps_due = arg[2];
+        (void)cap_revoke_below(root, t, slot);
+        /* With steps to spare the walk ended, below the slot or where it took what the call was made through. */
+        bool ended = core->steps_due != 0 || cap_child(root) == 0;
+        core->steps_due = 0;
+        return ended ? KERR_OK : KERR_MORE;
     }
     default:
         return KERR_WRONG_TYPE;
@@ -1299,7 +1313,7 @@ static const struct op_shape op_shapes[OP_COUNT] = {
     [OP_TEST_PREEMPT] = { CAP_TEST, RIGHT_W, SHAPE_A1 },
     [OP_CAP_COPY] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A123 | SHAPE_RIGHTS_A3 },
     [OP_CAP_DELETE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A1 | SHAPE_WALKS },
-    [OP_CAP_REVOKE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A1 | SHAPE_WALKS },
+    [OP_CAP_REVOKE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A1 | SHAPE_A2 | SHAPE_WALKS },
     [OP_CAP_DERIVE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A123 | SHAPE_RIGHTS_A3 },
     [OP_CAP_MOVE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A1 | SHAPE_A2 },
     [OP_FRAME_CARVE] = { CAP_FRAME, 0, SHAPE_A123 },
@@ -1501,12 +1515,12 @@ __attribute__((noinline)) static void walks_pay(struct core *core)
             LOOP_BOUND(5);
             arg[j] = __atomic_load_n(&w->frame.regs[REG_A0 + j], __ATOMIC_RELAXED);
         }
-        core->step_due = true;
+        core->steps_due = 1;
         if (op < OP_COUNT && (op_shapes[op].reads & SHAPE_WALKS)) {
             dispatch(w, op, arg[0], arg);
         }
-        if (core->step_due) {
-            core->step_due = false;
+        if (core->steps_due != 0) {
+            core->steps_due = 0;
             sched_walk_leave(w);
         }
     }

@@ -2,7 +2,7 @@
 # and the second thread copies until a step takes its own process, and with that its turn;
 # the root finishes the destroy itself; see DESIGN.md, "What a holder gave, it takes back".
 actor 1 OP_TEST_PREEMPT slot BOOT_CAP_TEST a1 1
-actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 BOOT_CAP_POOL_RAM
+actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 BOOT_CAP_POOL_RAM a2 0
 actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE a2 BOOT_CAP_PRINT a3 RIGHT_ALL
 actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+1 a2 BOOT_CAP_PRINT a3 RIGHT_ALL
 actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+2 a2 BOOT_CAP_PRINT a3 RIGHT_ALL

@@ -879,7 +879,8 @@ bool cap_revoke_step(struct cap *root);
 /*
  * Whether a walk that has done a step stops there, which it asks after every step, the last too:
  * for a pending interrupt or a waiting core, see intr_pending, for OP_TEST_PREEMPT,
- * and after the one step it was made for by another thread's call, see walks_pay in syscall.c.
+ * or, made for so many steps alone, after the last of them: a revoke with a limit, see OP_CAP_REVOKE,
+ * or the one step another thread's call pays, see walks_pay in syscall.c.
  */
 bool cap_stop_here(void);
 

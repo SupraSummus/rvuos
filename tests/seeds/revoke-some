@@ -1,0 +1,25 @@
+# A revoke a few steps at a time: the root derives a frame and four below it, and revokes below the first,
+# three steps, which leave one frame and say so, then one, which leaves none;
+# then below its memory, where a pool with a notification goes in pieces the same way,
+# two steps before the pool itself is gone;
+# an armed stop is left for the next walk made without a limit, and a limit past REVOKE_STEPS is refused;
+# last, a revoke that takes the capability it is made through ends there, done, with steps to spare and one left below.
+actor 1 OP_CAP_DERIVE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 BOOT_CAP_DATA a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE+1 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE+2 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE+3 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE+4 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_TEST_PREEMPT slot BOOT_CAP_TEST a1 1
+actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 6
+actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 3
+actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 1
+actor 1 OP_UNTYPED_RETYPE slot REPLAY_CAP_RAM a1 CAP_POOL a2 REPLAY_CAP_FREE+1
+actor 1 OP_POOL_ALLOC slot REPLAY_CAP_FREE+1 a1 CAP_NOTIFICATION a2 REPLAY_CAP_FREE+2 a3 0
+actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_RAM a2 2
+actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_RAM a2 5
+actor 1 OP_CAP_DERIVE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE+1 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 0
+actor 1 OP_CAP_DERIVE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE+1 a2 BOOT_CAP_CAPTABLE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE+2 a2 BOOT_CAP_CAPTABLE a3 RIGHT_ALL
+actor 1 OP_CAP_REVOKE slot REPLAY_CAP_FREE+2 a1 BOOT_CAP_CAPTABLE a2 5
+actor 1 OP_CAP_INFO slot REPLAY_CAP_FREE+1

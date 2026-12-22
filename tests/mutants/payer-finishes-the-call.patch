@@ -13,7 +13,7 @@ diff --git a/kernel/cap.c b/kernel/cap.c
   */
  static bool goes_on(void)
  {
--    return !core_self()->step_due;
+-    return core_self()->steps_due == 0;
 +    return true;
  }
  

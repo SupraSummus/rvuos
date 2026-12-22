@@ -654,8 +654,10 @@ theorem step_forest (m : Machine) (s : State) (e : Event) (outs : List Outcome) 
     · obtain ⟨_, _, _, hl, hdst, rfl⟩ := capMove_ok hh
       exact one (hf.move (slotLookup_held hl).2 hdst) ho
     · exact capDelete_forest hf hh o ho
-    · obtain ⟨_, _, hh⟩ := capRevoke_ok hh
-      rcases revokeLoop_forest m t _ _ r _ s [] _ hf hh o ho with h' | h'
+    · obtain ⟨_, _, _, hh, of⟩ := capRevoke_ok hh
+      obtain ⟨o', ho', e, -⟩ := of o ho
+      rw [e]
+      rcases revokeLoop_forest m t _ _ r _ s [] _ hf hh o' ho' with h' | h'
       · simp at h'
       · exact h'
   · obtain ⟨_, -, -, -, hdst, rfl⟩ := opFrame_ok hh

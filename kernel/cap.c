@@ -233,10 +233,9 @@ bool cap_stop_here(void)
     /* Asked at every place, where the host counts what the step took; see its intr_pending. */
     bool pending = intr_pending();
     struct core *core = core_self();
-    /* The one step this call is made for; see walks_pay in syscall.c. */
-    if (core->step_due) {
-        core->step_due = false;
-        return true;
+    /* A walk of so many steps takes them all, few enough for an interrupt to wait for; see REVOKE_STEPS. */
+    if (core->steps_due != 0) {
+        return --core->steps_due == 0;
     }
     /* Every place counts, pending or not, so the host, where one always is, stops where QEMU does. */
     if (preempt_countdown != 0 && --preempt_countdown == 0) {
@@ -259,11 +258,11 @@ bool cap_revoke_step(struct cap *root)
 
 /*
  * Whether a call goes on past its walk, which has nothing left to take:
- * not one made to pay a step of it, since the rest of the call is its own thread's to do; see walks_pay in syscall.c.
+ * not one made for so many steps alone, with some to spare; see walks_pay in syscall.c.
  */
 static bool goes_on(void)
 {
-    return !core_self()->step_due;
+    return core_self()->steps_due == 0;
 }
 
 bool cap_revoke_below(struct cap *root, const struct thread *t, uint32_t through)

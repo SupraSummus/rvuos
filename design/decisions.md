@@ -1047,3 +1047,25 @@ until the maintainer decides otherwise.
       set by a walk without a stack whose place between stops the tree would have to keep.
     - **The kernel promises nothing**: a parent first stops the threads below it, or destroys their pools,
       where it holds them; a parent that lent to a peer has no remedy.
+44. **A revoke its caller cannot wait for.**
+    Decided: a revoke takes a limit, a few steps at most, and says with `KERR_MORE` that something is left.
+    A revoke takes as long as what it touches, and its thread does nothing else meanwhile,
+    so a program that must answer events would need a thread for it, with a stack.
+    The walk keeps its place in the tree, so one that stops early leaves nothing to record or to undo,
+    and the next revoke of the slot goes on.
+    `REVOKE_STEPS` is no more than `CALL_MAKES`, so an interrupt waits no longer than for a call that pays,
+    and the call need not be made again: a limit is never counted over two attempts.
+    The limit gives up the promise of decision 43: between two calls no walk waits, so nobody pays,
+    and a thread that makes things below the slot can outrun the loop.
+    A caller either returns soon or is sure to end; to have both, it first stops those threads.
+    Only a revoke takes one:
+    a bind finds nothing to revoke after a revoke in pieces,
+    and a delete below a root, which keeps what was below it, has shown no need.
+    Weighed:
+    - **A limit of any size**, the call made again when an interrupt stops it:
+      the steps taken would have to be kept between the attempts, in the thread or in its registers.
+    - **A return at the first interrupt**: how far a call got would depend on when it was made, which no transcript could repeat.
+    - **The kernel goes on by itself** and signals the end: someone's time has to pay for it, and a caller that left pays nothing.
+    - **An object that holds the capability being revoked**, for others to pay while the caller is away:
+      it would both return soon and be sure to end, and close decision 43's gap of a shared slot,
+      for a type, its operations and memory from a pool; worth it once a program cannot stop who makes things.

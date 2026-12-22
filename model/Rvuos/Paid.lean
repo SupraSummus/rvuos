@@ -193,10 +193,12 @@ theorem step_stops {m : Machine} {s : State} {e : Event} {outs : List Outcome} (
       · rcases deleteRoot_stops n r _ (s.setCap n c.markGoing) [] o hf.keys rfl ho with h' | h'
         · simp at h'
         · exact h' ha
-    · obtain ⟨_, _, hw⟩ := capRevoke_ok hh
-      rcases revokeLoop_stops m t _ _ r _ s [] _ hf hw o ho with h' | h'
+    · obtain ⟨_, _, _, hw, of⟩ := capRevoke_ok hh
+      obtain ⟨o', ho', e, again⟩ := of o ho
+      rw [e]
+      rcases revokeLoop_stops m t _ _ r _ s [] _ hf hw o' ho' with h' | h'
       · simp at h'
-      · exact h' ha
+      · exact h' (again ha)
   · obtain ⟨_, -, -, -, -, rfl⟩ := opFrame_ok hh; exact fin ho
   · rcases opUntyped_cases hh with ⟨-, hh⟩ | ⟨-, hh⟩
     · exact absurd ha (untypedRetype_ret hh o ho)

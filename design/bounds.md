@@ -52,6 +52,9 @@ so the restarts end;
 see "What a holder gave, it takes back" and decision 43.
 A call thus takes up to `CALL_MAKES` steps of waiting walks at its end, one for each thing it made,
 and an interrupt waits for them as for the rest of the call.
+A revoke with a limit is made once:
+it takes at most `REVOKE_STEPS` steps whatever is pending, no more than a call that pays, and says whether something is left;
+see decision 44.
 Whether `intr_pending` is right changes when a walk stops, never what it does.
 A restart is a new call:
 it checks everything again, and revokes what was derived in between too.

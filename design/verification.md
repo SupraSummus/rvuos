@@ -301,6 +301,11 @@ and above the same children, in their order.
 The tree's shape alone does not say so:
 a copy beside the source and a delete of it leave a whole tree too.
 
+**A revoke says what it left.**
+A revoke that returns `KERR_OK` leaves nothing below its slot, unless it took what it was made through, where it ends,
+and one that returns `KERR_MORE` had a limit and leaves something.
+With a limit it took no more steps than that.
+
 **A carve takes what it names.**
 A carve that succeeds puts in its destination a capability of its source's type and rights
 and of exactly what the call names of the source:
@@ -814,7 +819,8 @@ It models the operations that touch nothing but the tree:
 `OP_FRAME_CARVE`, `OP_UNTYPED_SPLIT` and `OP_UNTYPED_RETYPE` into a frame,
 and the refusals dispatch makes before any handler,
 but where an operation's own values decide what it reads.
-A call that may stop part way has an outcome for each place it may stop.
+A call that may stop part way has an outcome for each place it may stop,
+and a revoke with a limit has one of those, the place its limit names or the end.
 A step a call pays of a waiting walk is a step of the trace of its own, the walk's call stopped once more.
 Of the rest the model says nothing.
 

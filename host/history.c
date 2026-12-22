@@ -91,7 +91,8 @@ static uint32_t caller_dying;
 static bool call_made, invoked;
 static int invoked_status; /* what the slot's lookup returned */
 static struct cap invoked_cap;
-static uint32_t call_op, call_pc;
+static uint32_t call_op, call_pc, call_slot;
+static uint32_t call_steps; /* the steps of a walk it took, as history_step counts them */
 static uint32_t call_args[4]; /* a1 to a4 */
 static uint8_t caller_spans[CORES]; /* the span of each of the caller's places, as the call began */
 
@@ -671,6 +672,7 @@ static void record_call(bool call)
 {
     call_made = call;
     invoked = describing = false;
+    call_steps = 0;
     room_pool = NULL;
     signalled = NULL;
     bind_target = NULL;
@@ -683,7 +685,8 @@ static void record_call(bool call)
     for (unsigned i = 0; i < 4; i++) {
         call_args[i] = f->regs[REG_A1 + i];
     }
-    invoked_status = slot_lookup(caller, f->regs[REG_A0], &invoked_cap);
+    call_slot = f->regs[REG_A0];
+    invoked_status = slot_lookup(caller, call_slot, &invoked_cap);
     invoked = invoked_status == KERR_OK;
     record_describe();
     if (invoked) {
@@ -933,6 +936,35 @@ static uint64_t unit_time(uint32_t u)
 static const struct thread_rec *thread_before(uint32_t at)
 {
     return threads.n != 0 ? bsearch(&at, threads.v, threads.n, sizeof(threads.v[0]), cmp_at) : NULL;
+}
+
+void history_step(void)
+{
+    call_steps++;
+}
+
+/*
+ * A revoke that returned says whether something is left below its slot, KERR_MORE only with a limit,
+ * unless it took what it was made through, where it ends; and with a limit it took no more steps than that.
+ */
+static void check_revoke(void)
+{
+    if (!call_made || caller == NULL || caller->frame.pc == call_pc || !invoked || call_op != OP_CAP_REVOKE) {
+        return;
+    }
+    uint32_t status = caller->frame.regs[REG_A0], limit = call_args[1];
+    if (status != KERR_OK && status != KERR_MORE) {
+        return;
+    }
+    const struct cap *through = slot_at(caller, call_slot);
+    bool ended = through == NULL || through->type == CAP_NONE;
+    bool left = cap_child(&((const struct captable *)cap_object(&invoked_cap))->slots[call_args[0]]) != 0;
+    if (status == KERR_MORE ? !left || limit == 0 : left && !ended) {
+        violated("a revoke did not say whether something is left below its slot");
+    }
+    if (limit != 0 && call_steps > limit) {
+        violated("a revoke took more steps than its limit");
+    }
 }
 
 /*
@@ -1346,6 +1378,7 @@ void history_end(void)
     check_carve();
     check_call();
     check_order();
+    check_revoke();
     check_lends();
     check_spans();
     check_vtimes();

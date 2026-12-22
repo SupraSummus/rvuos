@@ -1000,8 +1000,10 @@ theorem step_nested (m : Machine) (s : State) (e : Event) (outs : List Outcome) 
     · obtain ⟨_, _, _, hl, hdst, rfl⟩ := capMove_ok hh
       exact one_nested (h.move (slotLookup_held hl).2 hdst) ho
     · exact capDelete_nested h hh o ho
-    · obtain ⟨_, _, hh⟩ := capRevoke_ok hh
-      rcases revokeLoop_nested m t _ _ r _ s [] _ h hh o ho with h' | h'
+    · obtain ⟨_, _, _, hh, of⟩ := capRevoke_ok hh
+      obtain ⟨o', ho', e, -⟩ := of o ho
+      rw [e]
+      rcases revokeLoop_nested m t _ _ r _ s [] _ h hh o' ho' with h' | h'
       · simp at h'
       · exact h'
   · exact opFrame_nested h hc hty hh o ho

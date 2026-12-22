@@ -761,8 +761,10 @@ theorem step_parented (m : Machine) (s : State) (e : Event) (outs : List Outcome
     · exact capCopy_parented h hf hh o ho
     · exact capMove_parented h hf hh o ho
     · exact capDelete_parented h hf hmem htt hh o ho
-    · obtain ⟨_, _, hh⟩ := capRevoke_ok hh
-      rcases revokeLoop_parented m t _ _ r _ s [] _ hf h hh o ho with h' | h'
+    · obtain ⟨_, _, _, hh, of⟩ := capRevoke_ok hh
+      obtain ⟨o', ho', e, -⟩ := of o ho
+      rw [e]
+      rcases revokeLoop_parented m t _ _ r _ s [] _ hf h hh o' ho' with h' | h'
       · simp at h'
       · exact h'
   · exact opFrame_parented h hf hd hc hty hh o ho

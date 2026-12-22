@@ -158,6 +158,7 @@ extern uint32_t armed_sources;
  * and a retype into a pool the same.
  */
 #define CALL_MAKES 5
+_Static_assert(REVOKE_STEPS <= CALL_MAKES, "an interrupt waits no longer for a revoke of so many steps than for a call that pays");
 
 /*
  * What each core has of its own: its thread, its turn, its queues, its release, its nearest deadline, its timer,
@@ -227,8 +228,11 @@ struct core {
     /* What the call being dispatched has made, in the units a walk takes away; CALL_MAKES at most. */
     uint32_t made;
 
-    /* Whether the call being dispatched is another thread's, made for one step of its walk, which it has yet to take; see walks_pay. */
-    bool step_due;
+    /*
+     * The steps the walk of the call being dispatched has yet to take, after which it stops whatever waits, 0 for as many as it needs:
+     * a revoke's limit, or the one step another thread's call is made for; see walks_pay.
+     */
+    uint32_t steps_due;
 
     /*
      * Whether the running thread stands at a call that stopped for an interrupt, which it makes again
