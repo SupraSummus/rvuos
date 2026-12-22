@@ -222,25 +222,21 @@ def fixed(insns, i, reg, image, sections):
 
 def formed(insns, image, sections):
     """Every address the function forms from constants, for the call graph's taken addresses:
-    a movw, alone and with each movt of its register after it, an adr and a literal load,
+    a movw with each movt of its register after it, an adr and a literal load,
     as RISC-V forms one with lui or auipc, conditional ones as well,
     each that has bit 0 set, with bit 0 taken off: a call through a register to an address without it
     leaves the Thumb state, which an M-profile core does not have, and faults,
     so an even number such as a size, 0x600c of OBJ_MAX_SIZE once, is no function's address however it reads.
+    A movw, mov or mvn alone forms a number, however often it equals a function's address, as 0x1001 once did:
+    the compiler knows no address of the kernel's, so it leaves the linker both halves, the upper one of zero too.
     A movt completes the movw that is the nearest write of its register above it alone,
     where neither is conditional, nothing branches to the movt or to what lies between,
     and the function jumps through no register,
     since every way to the movt then runs through the movw, as clang lays a constant out,
     right before the movt or with other instructions scheduled between;
-    so a movw of a mask the register held earlier does not pair with it.
-    A movw that pairs so forms no address alone when nothing between reads its register,
-    an instruction that names it, takes a list of a range or transfers control,
-    since then its half is never used before the movt completes it.
-    A mov or mvn of an immediate forms a small number, as li does, however often it equals a function's address."""
+    so a movw of a mask the register held earlier does not pair with it."""
     out = set()
     lows = {}
-    alone = {}
-    completed = set()
     landings = set()
     jumps_through = False
     for i, (pc, mnem, ops) in enumerate(insns):
@@ -262,26 +258,14 @@ def formed(insns, image, sections):
                     and base_of(insns, j) == "movw" and len(before) == 2 and before[0] == args[0]
                     and before[1].startswith("#")):
                 out.add((high | imm(before[1][1:])) & 0xFFFFFFFF)
-                if not any(may_read(insns[k], args[0]) for k in range(j + 1, i)):
-                    completed.add(j)
             else:
                 out.update((high | low) & 0xFFFFFFFF for low in lows.get(args[0], ()))
         elif m in ("movw", "adr", "ldr") and (v := made(pc, m, args, image, sections)) is not None:
             if m == "movw":
-                alone[i] = v
                 lows.setdefault(args[0], set()).add(v & 0xFFFF)
             else:
                 out.add(v)
-    out.update(v for i, v in alone.items() if i not in completed)
     return {v & ~1 for v in out if v & 1}
-
-
-def may_read(insn, reg):
-    """Whether an instruction may read reg, or go where code may: it names reg, lists a range of registers, or transfers control."""
-    _, mnem, ops = insn
-    o = operands(ops)
-    return (classify(mnem, ops)[0] is not None
-            or re.search(rf"\b{reg}\b", o) is not None or re.search(r"\{[^}]*-[^}]*\}", o) is not None)
 
 
 def table(insns, i, image, sections):

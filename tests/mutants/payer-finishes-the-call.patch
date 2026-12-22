@@ -6,15 +6,15 @@ Report: a call made N, beyond CALL_MAKES, N
 Report: a walk with steps left waits no more
 Witness: fuzz bind-paid
 
-diff --git a/kernel/cap.c b/kernel/cap.c
---- a/kernel/cap.c
-+++ b/kernel/cap.c
-@@ -263,7 +263,7 @@ bool cap_revoke_step(struct cap *root)
+diff --git a/kernel/sched.h b/kernel/sched.h
+--- a/kernel/sched.h
++++ b/kernel/sched.h
+@@ -615,7 +615,7 @@ static inline void sched_walk_leave(struct thread *t)
   */
- static bool goes_on(void)
+ static inline bool call_goes_on(void)
  {
 -    return core_self()->steps_due == 0;
 +    return true;
  }
  
- bool cap_revoke_below(struct cap *root, const struct thread *t, uint32_t through)
+ /*

@@ -1048,7 +1048,8 @@ until the maintainer decides otherwise.
     - **The kernel promises nothing**: a parent first stops the threads below it, or destroys their pools,
       where it holds them; a parent that lent to a peer has no remedy.
 44. **A revoke its caller cannot wait for.**
-    Decided: a revoke takes a limit, a few steps at most, and says with `KERR_MORE` that something is left.
+    Decided: a revoke takes a limit, a few steps at most, and returns `KERR_MORE` where one without would be made again.
+    So the caller makes it again, when it will, and there is one way a walk stops and goes on.
     A revoke takes as long as what it touches, and its thread does nothing else meanwhile,
     so a program that must answer events would need a thread for it, with a stack.
     The walk keeps its place in the tree, so one that stops early leaves nothing to record or to undo,
@@ -1057,6 +1058,8 @@ until the maintainer decides otherwise.
     and the call need not be made again: a limit is never counted over two attempts.
     The limit gives up the promise of decision 43: between two calls no walk waits, so nobody pays,
     and a thread that makes things below the slot can outrun the loop.
+    It says `KERR_MORE` even when its last step took the last node, as a walk asks whether to stop after every step:
+    the next call finds nothing and returns `KERR_OK`.
     A caller either returns soon or is sure to end; to have both, it first stops those threads.
     Only a revoke takes one:
     a bind finds nothing to revoke after a revoke in pieces,

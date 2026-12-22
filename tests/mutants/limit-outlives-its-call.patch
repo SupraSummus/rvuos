@@ -1,0 +1,18 @@
+What a revoke with a limit had to spare as it ended is the limit of the next walk,
+which stops early, or, where there is nothing to take, holds the call back from what follows it.
+
+Caught-by: fuzz fuzz-pmp8 fuzz-rp2350 fuzz-smp2 fuzz-work qemu-replay
+Report: a revoke did not stop at its limit
+Witness: fuzz revoke-some
+
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -1552,7 +1552,6 @@ void syscall_dispatch(struct thread *t)
+     /* A wake is traced after the line of the call that caused it; no bits means none. */
+     core->trace_wake_bits = 0;
+     core->made = 0;
+-    core->steps_due = 0;
+     sched_walk_leave(t);
+     int err = dispatch(t, op, arg[0], arg);
+     /* A stopped call is made again before a turn on spare time gives the processor up; see spare_end in sched.c. */

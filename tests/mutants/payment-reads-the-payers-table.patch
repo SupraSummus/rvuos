@@ -8,12 +8,12 @@ Witness: fuzz bind-paid
 diff --git a/kernel/cap.c b/kernel/cap.c
 --- a/kernel/cap.c
 +++ b/kernel/cap.c
-@@ -295,7 +295,7 @@ bool cap_revoke_below(struct cap *root, const struct thread *t, uint32_t through
+@@ -285,7 +285,7 @@ bool cap_revoke_below(struct cap *root, const struct thread *t, uint32_t through
           * the caller could not make the call again, so an interrupt must not decide how far it got.
           * A table slot of its process can only be cleared here, never filled, so the number still names the same slot.
           */
 -        const struct cap *at = slot_at(t, through);
 +        const struct cap *at = slot_at(t == NULL ? t : core_self()->current, through);
          if (at == NULL || at->type == CAP_NONE) {
-             return goes_on();
+             return true;
          }

@@ -302,9 +302,8 @@ The tree's shape alone does not say so:
 a copy beside the source and a delete of it leave a whole tree too.
 
 **A revoke says what it left.**
-A revoke that returns `KERR_OK` leaves nothing below its slot, unless it took what it was made through, where it ends,
-and one that returns `KERR_MORE` had a limit and leaves something.
-With a limit it took no more steps than that.
+A revoke that returns `KERR_OK` leaves nothing below its slot, unless it took what it was made through, where it ends.
+One with a limit returns `KERR_MORE` exactly as it takes the last step of it, and one without never does.
 
 **A carve takes what it names.**
 A carve that succeeds puts in its destination a capability of its source's type and rights

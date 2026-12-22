@@ -1,5 +1,5 @@
 # A revoke a few steps at a time: the root derives a frame and four below it, and revokes below the first,
-# three steps, which leave one frame and say so, then one, which leaves none;
+# three steps, then one, which takes the last frame, then none, as nothing is left;
 # then below its memory, where a pool with a notification goes in pieces the same way,
 # two steps before the pool itself is gone;
 # an armed stop is left for the next walk made without a limit, and a limit past REVOKE_STEPS is refused;
@@ -12,6 +12,7 @@ actor 1 OP_CAP_DERIVE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE+4 a2 REPLAY_CAP_
 actor 1 OP_TEST_PREEMPT slot BOOT_CAP_TEST a1 1
 actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 6
 actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 3
+actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 1
 actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 1
 actor 1 OP_UNTYPED_RETYPE slot REPLAY_CAP_RAM a1 CAP_POOL a2 REPLAY_CAP_FREE+1
 actor 1 OP_POOL_ALLOC slot REPLAY_CAP_FREE+1 a1 CAP_NOTIFICATION a2 REPLAY_CAP_FREE+2 a3 0

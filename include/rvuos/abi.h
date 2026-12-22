@@ -53,7 +53,7 @@
 #define KERR_OVERLAP      7 /* region overlaps or, on the ESP32-C6, touches one installed in the same process; line already bound */
 #define KERR_LIMIT        8 /* a fixed kernel limit was hit, such as a thread's places */
 #define KERR_STATE        9 /* the object is not in a state that allows this */
-#define KERR_MORE         10 /* a revoke with a limit left something below the slot; see OP_CAP_REVOKE */
+#define KERR_MORE         10 /* a revoke took as many steps as its limit and is to be made again; see OP_CAP_REVOKE */
 
 /* Capability and object types. */
 #define CAP_NONE     0
@@ -218,8 +218,8 @@
  * and with KERR_STATE when the slot is an Untyped whose memory holds
  * the calling thread, its process, a table the process mounts or the invoked table.
  * Without a limit, restartable.
- * With one it stops for no interrupt, returns after as many steps at most,
- * and fails with KERR_MORE if something is left below the slot, which the next call goes on with.
+ * With one it stops for no interrupt but after as many steps, and fails with KERR_MORE:
+ * the next call goes on from there, and KERR_OK says that nothing is left.
  * A step clears a capability or a link, frees an object of a pool, or wakes a waiter.
  * Between two such calls other threads may put back what the steps took, which only a revoke without a limit makes them pay for.
  */

@@ -610,6 +610,15 @@ static inline void sched_walk_leave(struct thread *t)
 }
 
 /*
+ * Whether a call goes on to what follows its walk, which has nothing left to take:
+ * not one another thread's call pays a step of, since the rest is its own thread's to do; see walks_pay.
+ */
+static inline bool call_goes_on(void)
+{
+    return core_self()->steps_due == 0;
+}
+
+/*
  * The running thread waits on a notification, as sched_wait has it,
  * and lends another thread its time meanwhile, behind the threads that lend it already.
  * If its own time pays for its turn, it is now the borrower's first lender, and the borrower waits for a turn on its core,

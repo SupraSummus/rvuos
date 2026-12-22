@@ -148,7 +148,9 @@ An address is taken where the code forms it from constants or the kernel's data 
 on ARM the literals among the code count too, the words the assembler marks as data with `$d`,
 but not the instructions, two halfwords of which once read as `core_idle`'s address,
 and only a value with bit 0 set, the Thumb state, since a call through a register to an even address faults:
-a size of 0x600c, `OBJ_MAX_SIZE`, once read as `trap_start`'s address on mps2-an385, whose kernel lies low.
+a size of 0x600c, `OBJ_MAX_SIZE`, once read as `trap_start`'s address on mps2-an385, whose kernel lies low,
+and a `movw` counts only with the `movt` that completes it, which the linker's half of an address always has,
+since 0x1001 once read there as `klog_dump`'s.
 
 **The check.**
 The kernel's link runs `tools/stack-depth.py`,

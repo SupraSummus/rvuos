@@ -944,8 +944,8 @@ void history_step(void)
 }
 
 /*
- * A revoke that returned says whether something is left below its slot, KERR_MORE only with a limit,
- * unless it took what it was made through, where it ends; and with a limit it took no more steps than that.
+ * A revoke that returned KERR_OK left nothing below its slot, unless it took what it was made through, where it ends;
+ * and with a limit it returns KERR_MORE exactly as it takes the last step of it, and takes none after.
  */
 static void check_revoke(void)
 {
@@ -959,11 +959,11 @@ static void check_revoke(void)
     const struct cap *through = slot_at(caller, call_slot);
     bool ended = through == NULL || through->type == CAP_NONE;
     bool left = cap_child(&((const struct captable *)cap_object(&invoked_cap))->slots[call_args[0]]) != 0;
-    if (status == KERR_MORE ? !left || limit == 0 : left && !ended) {
-        violated("a revoke did not say whether something is left below its slot");
+    if (status == KERR_OK && left && !ended) {
+        violated("a revoke left something below its slot and did not say so");
     }
-    if (limit != 0 && call_steps > limit) {
-        violated("a revoke took more steps than its limit");
+    if (limit == 0 ? status == KERR_MORE : call_steps > limit || (status == KERR_MORE) != (call_steps == limit)) {
+        violated("a revoke did not stop at its limit");
     }
 }
 

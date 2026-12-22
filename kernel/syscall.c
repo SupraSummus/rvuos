@@ -172,18 +172,15 @@ static int op_captable(struct thread *t, uint32_t slot, const struct cap *cap,
         if (c.type == CAP_UNTYPED && holds_caller(t, table, block_base(&c), block_size(&c))) {
             return KERR_STATE;
         }
-        struct cap *root = &table->slots[arg[1]];
         /* A call made to pay a step of its walk is for that one alone. */
         struct core *core = core_self();
-        if (arg[2] == 0 || core->steps_due != 0) {
-            return cap_revoke_below(root, t, slot) ? KERR_OK : KERR_PREEMPTED;
+        if (core->steps_due == 0) {
+            core->steps_due = arg[2];
         }
-        core->steps_due = arg[2];
-        (void)cap_revoke_below(root, t, slot);
-        /* With steps to spare the walk ended, below the slot or where it took what the call was made through. */
-        bool ended = core->steps_due != 0 || cap_child(root) == 0;
-        core->steps_due = 0;
-        return ended ? KERR_OK : KERR_MORE;
+        if (cap_revoke_below(&table->slots[arg[1]], t, slot)) {
+            return KERR_OK;
+        }
+        return arg[2] == 0 ? KERR_PREEMPTED : KERR_MORE;
     }
     default:
         return KERR_WRONG_TYPE;
@@ -715,6 +712,12 @@ static int carve_range(struct thread *t, uint32_t slot, const struct cap *cap, c
     return slot_store(t, arg[3], &sub, slot_node(t, slot));
 }
 
+/* The revoke that begins a bind, below the slot it is made through; false when the bind stops there. */
+static bool bind_clears(struct thread *t, uint32_t slot)
+{
+    return cap_revoke_below(slot_node(t, slot), t, slot) && call_goes_on();
+}
+
 /* arg[1..] carry the arguments in. */
 static int op_irq_line(struct thread *t, uint32_t slot, const struct cap *cap,
                        uint32_t op, const uint32_t *arg)
@@ -760,7 +763,7 @@ static int op_irq_line(struct thread *t, uint32_t slot, const struct cap *cap,
         if (!pool_fits(pool, obj_type_size(CAP_IRQ, 0))) {
             return KERR_NO_MEMORY;
         }
-        if (!cap_revoke_below(slot_node(t, slot), t, slot)) {
+        if (!bind_clears(t, slot)) {
             return KERR_PREEMPTED;
         }
         struct irq *irq = pool_alloc(pool, CAP_IRQ, obj_type_size(CAP_IRQ, 0));
@@ -823,7 +826,7 @@ static int op_route_line(struct thread *t, uint32_t slot, const struct cap *cap,
         if (!pool_fits(pool, obj_type_size(CAP_ROUTE, 0))) {
             return KERR_NO_MEMORY;
         }
-        if (!cap_revoke_below(slot_node(t, slot), t, slot)) {
+        if (!bind_clears(t, slot)) {
             return KERR_PREEMPTED;
         }
         struct route *r = pool_alloc(pool, CAP_ROUTE, obj_type_size(CAP_ROUTE, 0));
@@ -931,7 +934,7 @@ static int op_dma_line(struct thread *t, uint32_t slot, const struct cap *cap,
         if (!pool_fits(pool, obj_type_size(CAP_DMA, 0))) {
             return KERR_NO_MEMORY;
         }
-        if (!cap_revoke_below(slot_node(t, slot), t, slot)) {
+        if (!bind_clears(t, slot)) {
             return KERR_PREEMPTED;
         }
         struct dma *d = pool_alloc(pool, CAP_DMA, obj_type_size(CAP_DMA, 0));
@@ -1492,7 +1495,7 @@ static int dispatch(struct thread *t, uint32_t op, uint32_t slot, uint32_t *arg)
  * see DESIGN.md, "What a holder gave, it takes back".
  *
  * A walk's place is in the tree and its call in its thread's registers, so a step of it is that call made once more,
- * for a step alone: cap_stop_here stops it there, and with nothing left to take goes_on does,
+ * for a step alone: cap_stop_here stops it there, and with nothing left to take call_goes_on does,
  * and the rest of the call is its thread's own.
  * A walk no step is left of waits no more, which counts as a step, or it would take every payment and the walks behind it none.
  * A thread leaves its call only by making it, but code someone changed under it may have left other registers,
@@ -1549,6 +1552,7 @@ void syscall_dispatch(struct thread *t)
     /* A wake is traced after the line of the call that caused it; no bits means none. */
     core->trace_wake_bits = 0;
     core->made = 0;
+    core->steps_due = 0;
     sched_walk_leave(t);
     int err = dispatch(t, op, arg[0], arg);
     /* A stopped call is made again before a turn on spare time gives the processor up; see spare_end in sched.c. */

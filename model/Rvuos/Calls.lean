@@ -181,16 +181,15 @@ theorem capDelete_ok {table : Obj} {r : List Nat} {outs : List Outcome} (h : cap
   · rename_i hc _ hp; exact Or.inr ⟨_, Or.inr ⟨_, hc, hp, h.symm⟩⟩
 
 /-- A limit takes one of the outcomes there are without it, and leaves nothing to make again. -/
-theorem revokeSome_of {n root : Nat} {r : List Nat} {outs : List Outcome} {o : Outcome} (h : o ∈ revokeSome n root r outs) :
+theorem revokeSome_of {n : Nat} {r : List Nat} {outs : List Outcome} {o : Outcome} (h : o ∈ revokeSome n r outs) :
     ∃ o' ∈ outs, o.st = o'.st ∧ (o.ret = .again → o'.ret = .again) := by
   unfold revokeSome at h
   split at h
   · exact ⟨o, h, rfl, id⟩
-  split at h
-  · simp at h
-  rename_i o' hl
-  have ho' := List.mem_of_mem_take (List.mem_of_getLast? hl)
-  split at h <;> (rw [List.mem_singleton] at h; subst h; exact ⟨o', ho', rfl, by simp [finish]⟩)
+  simp only [List.mem_map, Option.mem_toList] at h
+  obtain ⟨o', hl, rfl⟩ := h
+  refine ⟨o', List.mem_of_mem_take (List.mem_of_getLast? hl), ?_⟩
+  split <;> simp
 
 /-- A revoke, with a limit or without: each outcome is one the loop names. -/
 theorem capRevoke_ok {t slot : Nat} {table : Obj} {r : List Nat} {outs : List Outcome}

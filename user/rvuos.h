@@ -81,7 +81,7 @@ static inline uint32_t rv_cap_revoke(uint32_t table_cap, uint32_t slot)
     return rv_invoke(OP_CAP_REVOKE, table_cap, slot, 0, 0);
 }
 
-/* The same, a piece at a time: at most steps of it, up to REVOKE_STEPS, and KERR_MORE while something is left. */
+/* The same, a piece at a time: at most steps of it, up to REVOKE_STEPS, and KERR_MORE until a call finds nothing left. */
 static inline uint32_t rv_cap_revoke_some(uint32_t table_cap, uint32_t slot, uint32_t steps)
 {
     return rv_invoke(OP_CAP_REVOKE, table_cap, slot, steps, 0);

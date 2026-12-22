@@ -133,7 +133,7 @@ It can make something new below that slot again and again.
 | 7 | `KERR_OVERLAP` | a region overlaps another region installed in the same process; on the ESP32-C6, also a region that touches another one, as `OP_PROCESS_INSTALL` says; or the line or channel is already bound |
 | 8 | `KERR_LIMIT` | a fixed kernel limit was hit, such as a thread's places |
 | 9 | `KERR_STATE` | the object is not in a state that allows this |
-| 10 | `KERR_MORE` | a revoke with a limit left something below the slot |
+| 10 | `KERR_MORE` | a revoke took as many steps as its limit; make it again |
 
 ### 6.3 Operations on `Print`, `Halt` and `Test`
 
@@ -346,8 +346,8 @@ Section 5.2 says when to use a limit.
 
 Errors:
 
-- `KERR_MORE`: the revoke took as many steps as the limit, and something is left below the slot.
-  The next revoke of the slot goes on from there.
+- `KERR_MORE`: the revoke took as many steps as the limit.
+  Something may be left below the slot, and the next revoke of the slot goes on from there.
 - `KERR_INVALID_ARG`: the limit is above `REVOKE_STEPS`.
 - `KERR_INVALID_CAP`: the slot is empty.
 - `KERR_STATE`: the slot is an Untyped, and one of these lies in its memory:

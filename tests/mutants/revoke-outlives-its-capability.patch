@@ -9,12 +9,12 @@ Witness: fuzz revoke-ends-at-its-capability
 diff --git a/kernel/cap.c b/kernel/cap.c
 --- a/kernel/cap.c
 +++ b/kernel/cap.c
-@@ -296,7 +296,7 @@ bool cap_revoke_below(struct cap *root, const struct thread *t, uint32_t through
+@@ -286,7 +286,7 @@ bool cap_revoke_below(struct cap *root, const struct thread *t, uint32_t through
           * A table slot of its process can only be cleared here, never filled, so the number still names the same slot.
           */
          const struct cap *at = slot_at(t, through);
 -        if (at == NULL || at->type == CAP_NONE) {
 +        if (at == NULL) {
-             return goes_on();
+             return true;
          }
          if (cap_stop_here()) {
