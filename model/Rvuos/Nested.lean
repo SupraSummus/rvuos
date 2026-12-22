@@ -433,20 +433,13 @@ theorem deleteRoot_nested (n : Nat) (r : List Nat) (ks : List Nat) :
       · exact h.forest.not_self (hsub n hq)
       · exact hroot q hq
     have hn' : (s.setKids n xs).cap? n = some cn := by rw [State.cap?_setKids, hn]
-    cases xs with
-    | nil =>
-      simp [deleteRoot] at ho
-      rcases ho with ho | ho
-      · exact Or.inl ho
-      · subst ho; exact Or.inr (h'.eraseRoot hroot' (by simp [State.kidsOf_setKids]))
-    | cons k ks =>
-      simp only [deleteRoot] at ho
-      rcases ih _ _ o cn h' (by simp [State.kidsOf_setKids]) hroot' hn' hgo ho with h'' | h''
-      · simp at h''
-        rcases h'' with h'' | h''
-        · exact Or.inl h''
-        · subst h''; exact Or.inr h'
-      · exact Or.inr h''
+    simp only [deleteRoot] at ho
+    rcases ih _ _ o cn h' (by simp [State.kidsOf_setKids]) hroot' hn' hgo ho with h'' | h''
+    · simp at h''
+      rcases h'' with h'' | h''
+      · exact Or.inl h''
+      · subst h''; exact Or.inr h'
+    · exact Or.inr h''
 
 /-- `cap_revoke_below`'s loop: the nesting at every step. -/
 theorem revokeLoop_nested (m : Machine) (t slot root : Nat) (r : List Nat) :
@@ -998,7 +991,7 @@ every outcome it names, a call stopped part way among them. -/
 theorem step_nested (m : Machine) (s : State) (e : Event) (outs : List Outcome) (h : Nested s)
     (hs : step m s e = some outs) : ∀ o ∈ outs, Nested o.st := by
   intro o ho
-  rcases step_cases hs with ⟨_, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
+  rcases step_cases hs with ⟨_, -, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
   · exact one_nested h ho
   rcases hh with ⟨_, -, -, -, hh⟩ | ⟨hty, hh⟩ | ⟨hty, hh⟩
   · rcases opCaptable_cases hh with ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩
@@ -1007,8 +1000,10 @@ theorem step_nested (m : Machine) (s : State) (e : Event) (outs : List Outcome) 
     · obtain ⟨_, _, _, hl, hdst, rfl⟩ := capMove_ok hh
       exact one_nested (h.move (slotLookup_held hl).2 hdst) ho
     · exact capDelete_nested h hh o ho
-    · obtain ⟨_, _, hh⟩ := capRevoke_ok hh
-      rcases revokeLoop_nested m t _ _ r _ s [] _ h hh o ho with h' | h'
+    · obtain ⟨_, _, _, hh, of⟩ := capRevoke_ok hh
+      obtain ⟨o', ho', e, -⟩ := of o ho
+      rw [e]
+      rcases revokeLoop_nested m t _ _ r _ s [] _ h hh o' ho' with h' | h'
       · simp at h'
       · exact h'
   · exact opFrame_nested h hc hty hh o ho

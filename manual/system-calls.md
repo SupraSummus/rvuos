@@ -90,19 +90,34 @@ Where `a4`, `a5` and `a6` are not read, they are not checked.
 The work of some calls grows with the derivation tree or with a pool.
 These calls can be interrupted and made again:
 
-- `OP_CAP_REVOKE`,
+- `OP_CAP_REVOKE` without a limit,
 - `OP_CAP_DELETE` of a root with capabilities below it,
 - `OP_IRQ_BIND`, `OP_ROUTE_BIND` and `OP_DMA_BIND`.
 
 The timer or a device interrupt may come due while such a call works.
-The kernel then stops the call between two capabilities or two objects.
-It resumes the thread at its `ecall` (or its `svc`), with every register as it was.
+Another core may also wait for the kernel.
+The kernel then stops the call, after any of its steps.
+The kernel resumes the thread at its `ecall` (or its `svc`), with every register as it was.
 So the thread makes the same call again when it next runs,
 and the call goes on from what it had already cleared.
 A program sees no difference except in time.
 The exception is another thread that changes the same capabilities in between.
 The call made again checks everything again, and it may fail.
 What it already revoked stays revoked.
+
+The call made again still ends, whatever the other threads do in between.
+A call that makes something, such as a copy or an object, may put back what the stopped call had cleared.
+So it also pays for it:
+
+- The kernel does one step of a stopped call for each thing the other call made, five steps at most.
+- The other call takes that much longer, even in a process that has nothing to do with the stopped call.
+- The stopped call may find nothing left to clear when its thread next runs.
+  Its thread still makes the call again, and gets the result.
+
+So the call ends even if its thread gets little time.
+
+One kind of thread can still put the end off: one that can use the same table slot the call clears below.
+It can make something new below that slot again and again.
 
 ### 6.2 Status codes
 
@@ -118,6 +133,7 @@ What it already revoked stays revoked.
 | 7 | `KERR_OVERLAP` | a region overlaps another region installed in the same process; on the ESP32-C6, also a region that touches another one, as `OP_PROCESS_INSTALL` says; or the line or channel is already bound |
 | 8 | `KERR_LIMIT` | a fixed kernel limit was hit, such as a thread's places |
 | 9 | `KERR_STATE` | the object is not in a state that allows this |
+| 10 | `KERR_MORE` | a revoke took as many steps as its limit; make it again |
 
 ### 6.3 Operations on `Print`, `Halt` and `Test`
 
@@ -199,7 +215,8 @@ Makes a restartable call stop, as if an interrupt had come (section 6.1).
 
 - `a1`: n.
 
-The kernel counts the points at which a restartable call could stop between two steps.
+The kernel counts the points at which a restartable call could stop, one after each step.
+A step that another call pays for does not count (section 6.1).
 At the n-th such point from now, the call stops,
 whether or not an interrupt is pending.
 The kernel then does what `OP_TEST_TICK` does:
@@ -304,6 +321,9 @@ Clears everything below a slot (section 5.2), and leaves the slot itself.
 
 - `a1`: the slot, in the invoked table.
   It must hold a capability.
+- `a2`: the limit, the largest number of steps to take, from 1 to `REVOKE_STEPS` (5).
+  Zero means no limit.
+  A step is small: for example, it clears one capability, frees one object of a pool, or wakes one waiting thread.
 
 The revoke has these effects:
 
@@ -320,10 +340,15 @@ or the capability that the call is made through.
 The revoke then ends there and returns `KERR_OK`.
 The rest below the slot stays, for another call to revoke.
 
-The call may be made again (section 6.1).
+Without a limit, the call may be made again (section 6.1).
+With a limit, it is made once, and no interrupt stops it.
+Section 5.2 says when to use a limit.
 
 Errors:
 
+- `KERR_MORE`: the revoke took as many steps as the limit.
+  Something may be left below the slot, and the next revoke of the slot goes on from there.
+- `KERR_INVALID_ARG`: the limit is above `REVOKE_STEPS`.
 - `KERR_INVALID_CAP`: the slot is empty.
 - `KERR_STATE`: the slot is an Untyped, and one of these lies in its memory:
   the calling thread, its process, a table that the process mounts, or the invoked table.

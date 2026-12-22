@@ -45,6 +45,7 @@ abbrev kInvalidArg : Nat := 4
 abbrev kNoMemory : Nat := 5
 abbrev kSlotInUse : Nat := 6
 abbrev kState : Nat := 9
+abbrev kMore : Nat := 10
 
 /-! Rights, `RIGHT_*`. -/
 abbrev rightR : Nat := 1
@@ -62,6 +63,9 @@ abbrev opCapDerive : Nat := 24
 abbrev opUntypedSplit : Nat := 30
 abbrev opCapInfo : Nat := 41
 abbrev opCount : Nat := 53
+
+/-- `REVOKE_STEPS`. -/
+abbrev revokeSteps : Nat := 5
 
 /-! Slot numbers, `SLOT_TABLE_SHIFT` and `PROCESS_TABLES`. -/
 abbrev slotTableShift : Nat := 10
@@ -98,7 +102,7 @@ def shapeOf : Nat → Shape
   | 32 => ⟨capTest, rightW, shapeA1⟩
   | 3 => ⟨capCaptable, rightW, shapeA123 ||| shapeRightsA3⟩
   | 4 => ⟨capCaptable, rightW, shapeA1⟩
-  | 23 => ⟨capCaptable, rightW, shapeA1⟩
+  | 23 => ⟨capCaptable, rightW, shapeA1 ||| shapeA2⟩
   | 24 => ⟨capCaptable, rightW, shapeA123 ||| shapeRightsA3⟩
   | 18 => ⟨capCaptable, rightW, shapeA1 ||| shapeA2⟩
   | 5 => ⟨capFrame, 0, shapeA123⟩

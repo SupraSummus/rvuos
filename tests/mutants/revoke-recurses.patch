@@ -7,19 +7,18 @@ and the counting harness too, since the revoke it recurses into never asks intr_
 Where a pool below a node holds the node itself, the recursion destroys it first,
 and the node the revoke then clears is memory the pool gave back.
 
-Caught-by: stack-depth fuzz fuzz-pmp8 fuzz-rp2350 fuzz-smp2 fuzz-work
-Report: the kernel reached RAM outside its objects
+Caught-by: stack-depth fuzz-work
 Report: the paid loop at kernel/cap.c took a second step without asking intr_pending
-Witness: fuzz revoke-keeps-named-table
+Witness: fuzz-work bind-restarts
 
 diff --git a/kernel/cap.c b/kernel/cap.c
 --- a/kernel/cap.c
 +++ b/kernel/cap.c
-@@ -247,6 +247,7 @@ bool cap_revoke_below(struct cap *root, uint32_t through, bool preempt)
+@@ -286,6 +286,7 @@ bool cap_revoke_below(struct cap *root, const struct thread *t, uint32_t through
                  return false;
              }
          } else {
-+            cap_revoke_below(n, through, false);
++            cap_revoke_below(n, t, through);
              detach(n, true);
              clear_node(n);
          }

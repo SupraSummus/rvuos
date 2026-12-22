@@ -81,11 +81,14 @@ enum { UNIT_NODE, UNIT_LINK, UNIT_OBJECT, UNIT_WAITER, UNITS };
 void host_units(unsigned out[UNITS]);
 
 /*
- * Around each call, or fault: note the state before it, then check what it changed
+ * Around each call, or fault, of a thread, the running one, or a walker whose step another's call pays:
+ * note the state before it, then check what it changed
  * against what the thread that made it held; see host/history.c.
  */
-void history_begin(bool call);
+void history_begin(const struct thread *by, bool call);
 void history_end(void);
+/* A walk took a step within the call. */
+void history_step(void);
 
 /*
  * Around each call, or fault: write the state of the derivation tree before it and after it,
@@ -93,7 +96,7 @@ void history_end(void);
  * and model_end nothing but once after each model_begin.
  */
 void model_open(const char *path);
-void model_begin(bool call);
+void model_begin(const struct thread *by, bool call);
 void model_end(void);
 /* The step under way ends in an invariant report. */
 void model_report(void);
@@ -103,8 +106,12 @@ void model_start(void);
 const struct thread *host_actor_thread(unsigned actor);
 
 #ifdef RVUOS_WORK
-/* Around each call in the harness fuzz-work: count its loops, then check their claims. */
+/*
+ * Around each call in the harness fuzz-work: count its loops, then check their claims;
+ * work_count counts the units anew within the call, for a step it pays of a walk.
+ */
 void work_begin(void);
+void work_count(void);
 void work_end(void);
 /* intr_pending was asked: a paid loop may step again. */
 void work_ask(void);

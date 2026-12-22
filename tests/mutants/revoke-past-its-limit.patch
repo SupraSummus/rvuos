@@ -1,0 +1,18 @@
+A revoke takes a step more than its limit.
+
+Caught-by: fuzz fuzz-pmp8 fuzz-rp2350 fuzz-smp2 fuzz-work qemu-replay
+Report: a revoke did not stop at its limit
+Witness: fuzz revoke-some
+
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -175,7 +175,7 @@ static int op_captable(struct thread *t, uint32_t slot, const struct cap *cap,
+         /* A call made to pay a step of its walk is for that one alone. */
+         struct core *core = core_self();
+         if (core->steps_due == 0) {
+-            core->steps_due = arg[2];
++            core->steps_due = arg[2] + 1;
+         }
+         if (cap_revoke_below(&table->slots[arg[1]], t, slot)) {
+             return KERR_OK;

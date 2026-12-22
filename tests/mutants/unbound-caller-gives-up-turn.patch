@@ -14,8 +14,8 @@ diff --git a/kernel/syscall.c b/kernel/syscall.c
       * One that lost its time without spare time gives it up as the trap ends, after a preempted call is made again,
       * and a turn left on spare time a thread with time the call made ready takes at once.
       */
--    if (core->current->state != THREAD_READY || core->run_queue != 0) {
-+    if (core->current->state != THREAD_READY || thread_place_on(core->current, core_index()) == NULL ||
+-    if (core->current == NULL || core->current->state != THREAD_READY || core->run_queue != 0) {
++    if (core->current == NULL || core->current->state != THREAD_READY || thread_place_on(core->current, core_index()) == NULL ||
 +        core->run_queue != 0) {
          sched_call_end();
      }
@@ -27,8 +27,8 @@ diff --git a/kernel/sched.c b/kernel/sched.c
  void sched_call_end(void)
  {
      struct core *core = core_self();
--    if (core->current->state != THREAD_READY) {
-+    if (core->current->state != THREAD_READY || thread_place_on(core->current, core_index()) == NULL) {
+-    if (core->current == NULL || core->current->state != THREAD_READY) {
++    if (core->current == NULL || core->current->state != THREAD_READY || thread_place_on(core->current, core_index()) == NULL) {
          sched_run_next();
      } else {
          spare_end(core);

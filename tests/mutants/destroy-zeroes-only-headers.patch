@@ -10,12 +10,12 @@ Witness: fuzz cores-stopped-thread-destroyed
 diff --git a/kernel/pool.c b/kernel/pool.c
 --- a/kernel/pool.c
 +++ b/kernel/pool.c
-@@ -125,7 +125,7 @@ bool pool_destroy(struct pool *pool, bool preempt)
+@@ -119,7 +119,7 @@ bool pool_destroy(struct pool *pool)
          /* Its padding was poisoned all along. */
          ram_unpoison(o, size);
          CALL_BOUND(OBJ_MAX_SIZE + OBJ_ALIGN);
 -        memset(o, 0, size);
 +        memset(o, 0, size < sizeof(*o) ? size : sizeof(*o));
          ram_poison(o, size);
-         if (pool->last != pool_base(pool) && cap_stop_here(preempt)) {
+         if (cap_stop_here()) {
              return false;

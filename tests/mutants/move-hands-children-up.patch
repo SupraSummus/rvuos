@@ -35,7 +35,7 @@ diff --git a/kernel/cap.c b/kernel/cap.c
 -    }
 -    *from = (struct cap){ 0 };
 +    attach_beside(from, to);
-+    cap_delete(from, false);
++    cap_delete(from);
  }
  
  int cap_store(struct captable *table, uint32_t slot, const struct cap *cap, struct cap *parent)

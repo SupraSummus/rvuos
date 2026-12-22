@@ -5,19 +5,20 @@ so in between they name dead objects.
 
 Caught-by: fuzz fuzz-pmp8 fuzz-rp2350 fuzz-smp2 fuzz-work qemu-replay
 Report: dangling object capability
+Report: process's table slot names no live table
 Report: thread's watch names no live notification
 Witness: fuzz cores-stopped-thread-destroyed
 
 diff --git a/kernel/pool.c b/kernel/pool.c
 --- a/kernel/pool.c
 +++ b/kernel/pool.c
-@@ -78,12 +78,6 @@ bool pool_destroy(struct pool *pool, bool preempt)
+@@ -76,12 +76,6 @@ bool pool_destroy(struct pool *pool)
       * so revoking below it leaves none.
       * Its progress is in the tree, and a new capability made meanwhile goes the same way.
       */
 -    while (cap_revoke_step(&pool->node)) {
 -        LOOP_PAID(pool_destroy, node, "a capability to the pool or to one of its objects");
--        if (cap_stop_here(preempt)) {
+-        if (cap_stop_here()) {
 -            return false;
 -        }
 -    }

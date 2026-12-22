@@ -1,0 +1,20 @@
+A thread that takes the last step of another's walk goes on with the rest of the other's call:
+a bind binds the line and fills the slot, and the thread whose call it is, which nobody tells, makes it again and is refused.
+
+Caught-by: fuzz fuzz-pmp8 fuzz-rp2350 fuzz-smp2 fuzz-work qemu-replay
+Report: a call made N, beyond CALL_MAKES, N
+Report: a walk with steps left waits no more
+Witness: fuzz bind-paid
+
+diff --git a/kernel/sched.h b/kernel/sched.h
+--- a/kernel/sched.h
++++ b/kernel/sched.h
+@@ -615,7 +615,7 @@ static inline void sched_walk_leave(struct thread *t)
+  */
+ static inline bool call_goes_on(void)
+ {
+-    return core_self()->steps_due == 0;
++    return true;
+ }
+ 
+ /*

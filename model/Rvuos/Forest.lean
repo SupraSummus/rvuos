@@ -575,20 +575,13 @@ theorem deleteRoot_forest (n : Nat) (r : List Nat) (ks : List Nat) :
       split at hq
       · exact h.not_self (hsub n hq)
       · exact hroot q hq
-    cases xs with
-    | nil =>
-      simp [deleteRoot] at ho
-      rcases ho with ho | ho
-      · exact Or.inl ho
-      · subst ho; exact Or.inr (h'.eraseCap hroot' (by simp [State.kidsOf_setKids]))
-    | cons k ks =>
-      simp only [deleteRoot] at ho
-      rcases ih _ _ o h' (by simp [State.kidsOf_setKids]) hroot' ho with h'' | h''
-      · simp at h''
-        rcases h'' with h'' | h''
-        · exact Or.inl h''
-        · subst h''; exact Or.inr h'
-      · exact Or.inr h''
+    simp only [deleteRoot] at ho
+    rcases ih _ _ o h' (by simp [State.kidsOf_setKids]) hroot' ho with h'' | h''
+    · simp at h''
+      rcases h'' with h'' | h''
+      · exact Or.inl h''
+      · subst h''; exact Or.inr h'
+    · exact Or.inr h''
 
 /-- `cap_revoke_below`'s loop: a forest at every step. -/
 theorem revokeLoop_forest (m : Machine) (t slot root : Nat) (r : List Nat) :
@@ -650,7 +643,7 @@ theorem step_forest (m : Machine) (s : State) (e : Event) (outs : List Outcome) 
   intro o ho
   have one : ∀ {x : State} {k : Ret}, Forest x → o ∈ [(⟨x, k⟩ : Outcome)] → Forest o.st := by
     intro x k hx ho; rw [List.mem_singleton] at ho; subst ho; exact hx
-  rcases step_cases h with ⟨_, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
+  rcases step_cases h with ⟨_, -, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
   · exact one hf ho
   rcases hh with ⟨_, -, -, -, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩
   · rcases opCaptable_cases hh with ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩
@@ -661,8 +654,10 @@ theorem step_forest (m : Machine) (s : State) (e : Event) (outs : List Outcome) 
     · obtain ⟨_, _, _, hl, hdst, rfl⟩ := capMove_ok hh
       exact one (hf.move (slotLookup_held hl).2 hdst) ho
     · exact capDelete_forest hf hh o ho
-    · obtain ⟨_, _, hh⟩ := capRevoke_ok hh
-      rcases revokeLoop_forest m t _ _ r _ s [] _ hf hh o ho with h' | h'
+    · obtain ⟨_, _, _, hh, of⟩ := capRevoke_ok hh
+      obtain ⟨o', ho', e, -⟩ := of o ho
+      rw [e]
+      rcases revokeLoop_forest m t _ _ r _ s [] _ hf hh o' ho' with h' | h'
       · simp at h'
       · exact h'
   · obtain ⟨_, -, -, -, hdst, rfl⟩ := opFrame_ok hh

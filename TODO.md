@@ -426,11 +426,8 @@ what is left:
 
 ## Verification
 
-- A walk another thread keeps pace with never ends, which breaks "What a holder gave, it takes back"; open decision 43.
-  With a remedy, `host/history.c` can hold the promise's safe half,
-  that no call puts a node back where a stopped walk goes, and `revoke_outpaced` leaves as the model follows.
 - No check holds a promise over a run, nor one across two runs; see "What no check reaches".
-  A search of `model-check` for a state it comes back to with a call still to make would find walks like decision 43's
+  A search of `model-check` for a state it comes back to with a call still to make would find walks like those decision 43 ends
   from every state a trace passes, not only from one written down, but needs a depth of six where the default is two.
   The promises to state next, each as a theorem of the model where its state says enough, else as a check of the host build:
   - who can take a capability away: a holder of one above it, a thread that writes its table, or the destroy of its table's pool;

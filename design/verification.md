@@ -264,7 +264,7 @@ so this is what keeps a thread from making a call it cannot return from.
 **A dying pool only gives back.**
 No call builds an object in a pool whose destroy has begun,
 so every step of the destroy takes something away.
-That the destroy ends does not follow, and does not hold; see "What a holder gave, it takes back".
+That the destroy ends does not follow from this alone; see "What a holder gave, it takes back".
 
 **A step charges.**
 Under tracing, where the clock is the record's,
@@ -300,6 +300,10 @@ below the same parent, or a root where the source was one,
 and above the same children, in their order.
 The tree's shape alone does not say so:
 a copy beside the source and a delete of it leave a whole tree too.
+
+**A revoke says what it left.**
+A revoke that returns `KERR_OK` leaves nothing below its slot, unless it took what it was made through, where it ends.
+One with a limit returns `KERR_MORE` exactly as it takes the last step of it, and one without never does.
 
 **A carve takes what it names.**
 A carve that succeeds puts in its destination a capability of its source's type and rights
@@ -343,22 +347,35 @@ the host's RAM starts out holding a pattern and keeps the objects of the input b
 and a new table's stale slots are capabilities its maker held nothing to cover.
 
 **What a holder gave, it takes back.**
-A walk whose thread makes it again whenever it stops ends, whatever other threads do between its steps:
+A walk whose thread makes it again whenever it stops ends,
+whatever other threads do between two of its calls, how many they are, and however little its thread runs:
 a revoke, a pool's destroy, a delete below a root, and the revoke that begins a bind.
 This is what a parent needs: what it lent comes back to it.
 It is a promise over a run, which no check of a state or a call holds,
 and steps that each keep the forest need not end.
-It does not hold.
 A walk keeps its progress in the tree alone,
-and a thread with two capabilities where the walk goes puts back with one call what each step took:
+and a thread with two capabilities where the walk goes can put back with one call what a step took:
 a copy of the one left into the slot the step emptied,
 or, below a root, a delete of the child made a root and then such a copy.
-The seeds `revoke-outpaced`, `destroy-outpaced`, `delete-root-outpaced` and `destroy-root-outpaced` replay it,
-`OP_TEST_PREEMPT` stopping the walk after every step, and `revoke_outpaced` shows it in the model.
-On two cores a thread waiting for the kernel's lock stops a walk after one step too,
-so a thread there that calls without a pause may keep pace; no run has shown it.
-On one core the other thread runs between two steps only on time of its own.
-Open decision 43 weighs the remedies.
+So the promise rests on facts of one call, which `host/shim.c` holds of every call the host makes,
+in units, the nodes, links, objects and waiters `host_units` counts, and the walks that wait to go on:
+- **A step takes a unit away.**
+  The host's `intr_pending`, which the kernel asks after every step, counts them there.
+- **No call leaves more than it found while a walk waits.**
+  A call that makes something takes as many steps of the walks that wait, the longest waiting first,
+  and a walk no step is left of waits no more, which counts as one.
+  The kernel counts what a call makes where it makes it, and the host holds every call to that count, a walk waiting or not.
+- **A walk with steps left waits.**
+  Who pays for a step of it gives it up only with nothing left to take.
+
+So the walk's thread makes its call again no more times than there were units and walks waiting as it began to wait.
+`walk_ends`, in `model/Rvuos/Paid.lean`, proves it of the model; see "The model".
+The promise ends where others have emptied the walk: it waits no more, though its thread has yet to make its call again,
+and a thread that can derive from what the walk was made below may fill it again unpaid.
+Decision 43 says why, and what was weighed.
+The seeds `revoke-paid`, `destroy-paid`, `delete-root-paid` and `bind-paid` replay such walks,
+`OP_TEST_PREEMPT` stopping each after one step and the other thread's calls taking the rest,
+and in `payer-destroyed` the walk takes the thread that pays for it.
 
 **Exit to user mode.**
 Every `mret` enters user mode,
@@ -674,11 +691,11 @@ The kernel loses nothing by that:
 it runs with interrupts off, so a timer lands only in user mode,
 and every such landing is the same to it, a ready thread whose frame is saved.
 A timer landing within a restartable call is a record too, `OP_TEST_PREEMPT`:
-it arms a stop at the n-th place from now at which a call could stop between two steps,
+it arms a stop at the n-th place from now at which a call could stop after a step,
 counted whether an interrupt is pending or not, so both builds stop at the same place,
 and does there what `OP_TEST_TICK` does, so another thread may run while the call is half done.
-The host stops every restartable call after each step and makes it again at once,
-which checks every restart alone;
+The host stops every restartable call at each place it may stop,
+and makes it again at once, which checks every restart alone;
 a thread an armed stop left stands at its `ecall` until the processor comes back to it,
 and faults on the `ecall` if its process no longer maps the driver's code.
 So does a thread `OP_THREAD_STOP` took off its wait, back at the `ecall` whose registers the host loaded:
@@ -772,7 +789,8 @@ Every check above holds what it sees to a statement about one state or one call.
 So none holds a promise over a run, that something ends or happens in time whatever other threads do,
 since a run that never ends passes each of its steps;
 nor one across two runs, that what a process sees is the same whatever a process it shares nothing with does.
-"What a holder gave, it takes back" is of the first kind, and broken.
+"What a holder gave, it takes back" is of the first kind,
+and holds as three statements of one call, which the host checks, and a theorem of the model that they make it end.
 "What a request promises" and "How much work a thread gets", in "Scheduling", are of it too,
 and only `make lab` measures them, in its own scenarios.
 None of the second kind is stated yet.
@@ -800,7 +818,9 @@ It models the operations that touch nothing but the tree:
 `OP_FRAME_CARVE`, `OP_UNTYPED_SPLIT` and `OP_UNTYPED_RETYPE` into a frame,
 and the refusals dispatch makes before any handler,
 but where an operation's own values decide what it reads.
-A call that may stop part way has an outcome for each place it may stop.
+A call that may stop part way has an outcome for each place it may stop,
+and a revoke with a limit has one of those, the place its limit names or the end.
+A step a call pays of a waiting walk is a step of the trace of its own, the walk's call stopped once more.
 Of the rest the model says nothing.
 
 The model is written from the kernel's code,
@@ -873,9 +893,14 @@ What is proved is proved of the model:
   So what a capability gave out stays below it, with no more rights, memory or bits, until a revoke of it takes it.
   `step_checked` puts it with `step_nested`: the four invariants hold together from step to step.
   It trusts Lean's compiler as `step_nested` does.
-- `revoke_outpaced`, in `model/Rvuos/Outpaced.lean`, is a break, not a proof:
-  from the forest `revoke-outpaced` reaches as its revoke begins,
-  rounds of a stopped step of the revoke and a copy by another thread come back to a state they passed,
-  so every step keeps the four invariants and the revoke never ends.
-  It is shown by `native_decide`, which trusts Lean's compiler too,
-  and goes once the model follows a remedy of open decision 43.
+- `walk_ends`, in `model/Rvuos/Paid.lean`:
+  a walk made again whenever it stops ends, whatever calls any threads make between two of its own, and however many.
+  The measure is a state's links, one for each node below another, and the walks that wait.
+  `step_stops` gives the fact it rests on, in every outcome of every step the model names, from a forest:
+  a call that stops took a link.
+  So no call that pays for the links it made leaves the measure higher while a walk waits,
+  and each of the walk's own calls that stops leaves it lower.
+  The model counts links alone, as each of its walks' steps takes one;
+  the kernel counts nodes, objects and waiters too, which the steps of a pool's destroy take.
+  That a walk waits as long as it has steps left is the host's to hold, not the theorem's.
+  It trusts no compiler.

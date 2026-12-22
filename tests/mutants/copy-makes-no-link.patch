@@ -1,0 +1,18 @@
+A copy beside its source says it made a node and not the link to its parent,
+so it takes half of what it made of a waiting walk.
+
+Caught-by: fuzz fuzz-pmp8 fuzz-rp2350 fuzz-smp2 fuzz-work qemu-replay
+Report: a call made something it did not count
+Witness: fuzz delete-root-paid
+
+diff --git a/kernel/cap.c b/kernel/cap.c
+--- a/kernel/cap.c
++++ b/kernel/cap.c
+@@ -122,7 +122,6 @@ static void attach_beside(struct cap *beside, struct cap *n)
+         cap_set_prev(n, 0);
+         return;
+     }
+-    core_self()->made++;
+     splice_after(beside, n, n);
+ }
+ 

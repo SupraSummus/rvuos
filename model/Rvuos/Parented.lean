@@ -535,20 +535,13 @@ theorem deleteRoot_parented (n : Nat) (r : List Nat) (ks : List Nat) :
     intro s acc o h hks ho
     have hsub : ∀ y ∈ xs, y ∈ s.kidsOf n := fun y hy => hks ▸ List.mem_cons_of_mem _ hy
     have h' := shrink s xs h hsub
-    cases xs with
-    | nil =>
-      simp [deleteRoot] at ho
-      rcases ho with ho | ho
-      · exact Or.inl ho
-      · subst ho; exact Or.inr (erase _ h')
-    | cons k ks =>
-      simp only [deleteRoot] at ho
-      rcases ih _ _ o h' (by simp [State.kidsOf_setKids]) ho with h'' | h''
-      · simp at h''
-        rcases h'' with h'' | h''
-        · exact Or.inl h''
-        · subst h''; exact Or.inr h'
-      · exact Or.inr h''
+    simp only [deleteRoot] at ho
+    rcases ih _ _ o h' (by simp [State.kidsOf_setKids]) ho with h'' | h''
+    · simp at h''
+      rcases h'' with h'' | h''
+      · exact Or.inl h''
+      · subst h''; exact Or.inr h'
+    · exact Or.inr h''
 
 /-- `cap_revoke_below`'s loop: each node it takes is no pool's own node, so what was below it comes up derived. -/
 theorem revokeLoop_parented (m : Machine) (t slot root : Nat) (r : List Nat) :
@@ -760,7 +753,7 @@ theorem step_parented (m : Machine) (s : State) (e : Event) (outs : List Outcome
     (hf : Forest s) (hd : Derived s) (h : Parented s) (hs : step m s e = some outs) :
     ∀ o ∈ outs, Parented o.st := by
   intro o ho
-  rcases step_cases hs with ⟨_, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
+  rcases step_cases hs with ⟨_, -, rfl⟩ | ⟨t, op, r, slot, node, c, rfl, -, hc, hh⟩
   · exact one_parented h ho
   rcases hh with ⟨_, -, hmem, htt, hh⟩ | ⟨hty, hh⟩ | ⟨hty, hh⟩
   · rcases opCaptable_cases hh with ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩ | ⟨-, hh⟩
@@ -768,8 +761,10 @@ theorem step_parented (m : Machine) (s : State) (e : Event) (outs : List Outcome
     · exact capCopy_parented h hf hh o ho
     · exact capMove_parented h hf hh o ho
     · exact capDelete_parented h hf hmem htt hh o ho
-    · obtain ⟨_, _, hh⟩ := capRevoke_ok hh
-      rcases revokeLoop_parented m t _ _ r _ s [] _ hf h hh o ho with h' | h'
+    · obtain ⟨_, _, _, hh, of⟩ := capRevoke_ok hh
+      obtain ⟨o', ho', e, -⟩ := of o ho
+      rw [e]
+      rcases revokeLoop_parented m t _ _ r _ s [] _ hf h hh o' ho' with h' | h'
       · simp at h'
       · exact h'
   · exact opFrame_parented h hf hd hc hty hh o ho

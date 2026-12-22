@@ -1,0 +1,17 @@
+A thread that faults on its way back to a call whose walk stopped stays among the walkers, though it is stopped.
+
+Caught-by: fuzz fuzz-pmp8 fuzz-rp2350 fuzz-smp2 fuzz-work qemu-replay
+Report: thread that waits on nothing is linked into a notification's waiters
+Witness: fuzz walker-faulted
+
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -1605,7 +1605,6 @@ void fault_dispatch(struct thread *t)
+ {
+     kputs("user fault\n");
+     report_frame(&t->frame);
+-    sched_walk_leave(t);
+     t->state = THREAD_STOPPED;
+     t->flags |= THREAD_FAULTED;
+     core_self()->trace_wake_bits = 0;

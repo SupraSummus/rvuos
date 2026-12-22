@@ -8,7 +8,7 @@ Witness: fuzz delete-root-makes-nothing
 diff --git a/kernel/cap.c b/kernel/cap.c
 --- a/kernel/cap.c
 +++ b/kernel/cap.c
-@@ -295,9 +295,6 @@ bool cap_delete(struct cap *n, bool preempt)
+@@ -315,9 +315,6 @@ bool cap_orphan(struct cap *n)
       * An Untyped makes nothing more, as those already roots lie in its memory
       * while another thread may take away those still below it.
       */
@@ -16,5 +16,5 @@ diff --git a/kernel/cap.c b/kernel/cap.c
 -        untyped_set_going(n);
 -    }
      while (cap_child(n) != 0) {
-         LOOP_PAID(cap_delete, link, "a child below a root, which becomes a root itself");
+         LOOP_PAID(cap_orphan, link, "a child below a root, which becomes a root itself");
          struct cap *c = node(cap_child(n));

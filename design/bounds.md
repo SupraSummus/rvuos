@@ -28,7 +28,7 @@ What it costs is latency, and preemption is the answer to that.
 **Preemption.**
 A revoke, a delete below a root, a pool destroy, and the revoke that begins a bind
 take one step per capability, object or waiter in constant time
-and ask `intr_pending` between two steps.
+and ask `intr_pending` after every step.
 If the timer or a device interrupt is pending, or another core waits for the kernel's lock, the walk stops,
 and so it does where its step made ready a thread with time, whose request may be due before the turn's,
 or owes another core an interrupt, which goes out only as the lock is given up:
@@ -43,12 +43,18 @@ or at the newest object of the pool being destroyed and the slot its descriptor 
 or, for a notification of it, at the first thread still waiting on it,
 and for a thread of it at the first thread still lending it its time,
 so the kernel needs no record of where it stopped, no second stack and no worker,
-and the time lands in the slice of the thread that made the call.
+and the time lands in the slice of the thread that made the call,
+or of one that made something while the walk waited to go on, which pays for it with steps of the walk.
 A pool's destroy goes on from where it stopped whichever revoke takes the next step,
 below the Untyped that began it or below one above that.
-A walk asks only after a step, so every attempt takes something away,
-and the restarts end unless something is made below between them as fast as they take it;
-see "What a holder gave, it takes back" and open decision 43.
+Every attempt takes a step, and nothing made between two attempts goes unpaid,
+so the restarts end;
+see "What a holder gave, it takes back" and decision 43.
+A call thus takes up to `CALL_MAKES` steps of waiting walks at its end, one for each thing it made,
+and an interrupt waits for them as for the rest of the call.
+A revoke with a limit is made once:
+it takes at most `REVOKE_STEPS` steps whatever is pending, no more than a call that pays, and says whether something is left;
+see decision 44.
 Whether `intr_pending` is right changes when a walk stops, never what it does.
 A restart is a new call:
 it checks everything again, and revokes what was derived in between too.
@@ -87,7 +93,7 @@ and so does a `yield`, on which a board whose SysTick wakes no `wfe` polls.
 A wait on another core must read with an acquire on every way round,
 a `fence` after a load or an `lr` or `amo`, or on ARM a `dmb` or one of ARMv8-M's loads with acquire, `lda` or `ldaex`,
 which is how it reads what the other core writes;
-what bounds it is the other core: a lock held a step of a walk at most, a trap that user mode takes at once,
+what bounds it is the other core: a lock held for a call, or a step of a walk, at most, a trap that user mode takes at once,
 or on ARM a ticket of the lock another core takes between an exclusive load and store, once a trap at most.
 Other bounds rest on an invariant, as `i < proc->regions` does,
 and a paid loop names its unit: a node, a link, an object or a waiter.
@@ -142,7 +148,9 @@ An address is taken where the code forms it from constants or the kernel's data 
 on ARM the literals among the code count too, the words the assembler marks as data with `$d`,
 but not the instructions, two halfwords of which once read as `core_idle`'s address,
 and only a value with bit 0 set, the Thumb state, since a call through a register to an even address faults:
-a size of 0x600c, `OBJ_MAX_SIZE`, once read as `trap_start`'s address on mps2-an385, whose kernel lies low.
+a size of 0x600c, `OBJ_MAX_SIZE`, once read as `trap_start`'s address on mps2-an385, whose kernel lies low,
+and a `movw` counts only with the `movt` that completes it, which the linker's half of an address always has,
+since 0x1001 once read there as `klog_dump`'s.
 
 **The check.**
 The kernel's link runs `tools/stack-depth.py`,

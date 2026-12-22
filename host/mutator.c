@@ -499,6 +499,8 @@ static uint32_t draw_kind(struct rng *r, const struct shadow *s, const struct re
         return below(r, 8) == 0 ? rnd(r) : (uint32_t)below(r, 2);
     case ARG_STEPS:
         return below(r, 8) == 0 ? 0 : 1 + (uint32_t)below(r, 16);
+    case ARG_LIMIT:
+        return below(r, 2) == 0 ? 0 : (uint32_t)below(r, REVOKE_STEPS + 2);
     case ARG_ADDRESS:
         return draw_address(r);
     case ARG_END:

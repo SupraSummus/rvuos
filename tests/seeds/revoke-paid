@@ -1,0 +1,18 @@
+# A revoke its caller hardly runs for: the root derives a frame, and five frames below it into the second thread's table,
+# then revokes below the first, its walk stopping after one step;
+# the second copies one frame over and over, and each copy takes two steps of the walk for the node and the link it made,
+# so the last frame goes, and the last copy fails, with no more of the root's own time spent on it;
+# see DESIGN.md, "What a holder gave, it takes back".
+actor 1 OP_CAP_DERIVE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 BOOT_CAP_DATA a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+1 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+2 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+3 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_CAP_DERIVE slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+4 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 1 OP_TEST_PREEMPT slot BOOT_CAP_TEST a1 1
+actor 1 OP_CAP_REVOKE slot BOOT_CAP_CAPTABLE a1 REPLAY_CAP_FREE a2 0
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+4 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+5 a2 REPLAY_CAP_FREE a3 RIGHT_ALL
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+6 a2 REPLAY_CAP_FREE+5 a3 RIGHT_ALL
+actor 2 OP_CAP_COPY slot REPLAY_CAP_TABLE a1 REPLAY_CAP_FREE+7 a2 REPLAY_CAP_FREE+6 a3 RIGHT_ALL
+actor 1 OP_CAP_INFO slot REPLAY_CAP_FREE

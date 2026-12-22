@@ -166,6 +166,23 @@ Objects that hold something through any of them lose it:
 A revoke below an Untyped destroys every pool made from it (section 5.5).
 The revoked slot itself stays as it is.
 
+**Revoke in pieces.**
+A revoke takes as long as there is much below the slot, and its thread waits for it.
+A thread that must not wait gives the revoke a limit, and does other work between two calls:
+
+```c
+while ((err = rv_cap_revoke_some(table, slot, REVOKE_STEPS)) == KERR_MORE) {
+    handle_events();
+}
+```
+
+- Until the last call, what is left below the slot still works.
+- Between two calls, other threads may make new capabilities below the slot.
+  If they make them faster than the calls clear them, the loop does not end.
+  So first stop the threads that can do this (`OP_THREAD_STOP`).
+- If you cannot stop them, revoke without a limit.
+  That revoke ends whatever they make (section 6.1).
+
 **Copy or derive?**
 Revoking a copy takes nothing from the original.
 Revoking the original takes nothing from a copy.

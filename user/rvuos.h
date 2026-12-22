@@ -81,6 +81,12 @@ static inline uint32_t rv_cap_revoke(uint32_t table_cap, uint32_t slot)
     return rv_invoke(OP_CAP_REVOKE, table_cap, slot, 0, 0);
 }
 
+/* The same, a piece at a time: at most steps of it, up to REVOKE_STEPS, and KERR_MORE until a call finds nothing left. */
+static inline uint32_t rv_cap_revoke_some(uint32_t table_cap, uint32_t slot, uint32_t steps)
+{
+    return rv_invoke(OP_CAP_REVOKE, table_cap, slot, steps, 0);
+}
+
 /* OP_FRAME_CARVE: a smaller frame, a block of size at offset, in slot dst. */
 static inline uint32_t rv_frame_carve(uint32_t frame_cap, uint32_t offset, uint32_t size, uint32_t dst)
 {

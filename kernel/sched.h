@@ -153,6 +153,14 @@ enum { QUEUE_NONE, QUEUE_RUN, QUEUE_SPARE, QUEUE_SPENT, QUEUES };
 extern uint32_t armed_sources;
 
 /*
+ * What one call makes at most, in the units a walk takes away, nodes, links, objects and waiters:
+ * OP_POOL_ALLOC of a process or a thread makes the object, its capability and the node the object holds, those two with a link each,
+ * and a retype into a pool the same.
+ */
+#define CALL_MAKES 5
+_Static_assert(REVOKE_STEPS <= CALL_MAKES, "an interrupt waits no longer for a revoke of so many steps than for a call that pays");
+
+/*
  * What each core has of its own: its thread, its turn, its queues, its release, its nearest deadline, its timer,
  * the call it is in, what it tells the others, and what another core's stop left its trap to drop.
  * The units, the clock and the lines are the machine's.
@@ -216,6 +224,15 @@ struct core {
 
     /* Whether a walk stopped where OP_TEST_PREEMPT armed it, which the call's dispatch turns into a record's step of time. */
     bool preempt_stopped;
+
+    /* What the call being dispatched has made, in the units a walk takes away; CALL_MAKES at most. */
+    uint32_t made;
+
+    /*
+     * The steps the walk of the call being dispatched has yet to take, after which it stops whatever waits, 0 for as many as it needs:
+     * a revoke's limit, or the one step another thread's call is made for; see walks_pay.
+     */
+    uint32_t steps_due;
 
     /*
      * Whether the running thread stands at a call that stopped for an interrupt, which it makes again
@@ -365,6 +382,8 @@ void ipi_clear(void);
 #ifdef RVUOS_HOST
 /* The core core_shoot waits for traps, its registers saved, and waits for the lock; see host/shim.c. */
 void host_core_traps(uint32_t core);
+/* The call is over, and a step of this walker's call begins, which the host's checks take for a call of its own; see walks_pay. */
+void host_walk_step(const struct thread *walker);
 #endif
 
 /* Arm with bits, or disarm with zero; the deadline, or the line's mask, is the caller's. */
@@ -573,6 +592,33 @@ void sched_claim_interrupts(void);
 void sched_wait(struct thread *t, struct notification *ntfn);
 
 /*
+ * The walkers: the threads whose call's walk stopped, each ready to make it again, a ring as a notification's waiters are,
+ * headed by the one that has waited longest. 0 for none.
+ * While there is one, whoever makes something takes as much away; see walks_pay in syscall.c.
+ */
+extern paddr_t walkers;
+
+/* A ready thread joins the walkers as its walk stops, and leaves them, if it is one, as it makes a call or stops. */
+void sched_walk_wait(struct thread *t);
+void sched_walk_end(struct thread *t);
+
+static inline void sched_walk_leave(struct thread *t)
+{
+    if (t->queue_next != 0) {
+        sched_walk_end(t);
+    }
+}
+
+/*
+ * Whether a call goes on to what follows its walk, which has nothing left to take:
+ * not one another thread's call pays a step of, since the rest is its own thread's to do; see walks_pay.
+ */
+static inline bool call_goes_on(void)
+{
+    return core_self()->steps_due == 0;
+}
+
+/*
  * The running thread waits on a notification, as sched_wait has it,
  * and lends another thread its time meanwhile, behind the threads that lend it already.
  * If its own time pays for its turn, it is now the borrower's first lender, and the borrower waits for a turn on its core,
@@ -588,10 +634,10 @@ void sched_lend(struct thread *t, struct notification *ntfn, struct thread *borr
  * and an Irq leaves its line, which is free again.
  * The nodes an object holds were cleared first:
  * a thread stopped as they were, and an Irq was disarmed and its line masked.
- * The waiters wake one step at a time, and with preempt the walk may stop between two:
+ * The waiters wake one step at a time, and the walk may stop between two:
  * false then, and the next call goes on with the ones still waiting.
  */
-bool sched_forget(struct obj_header *o, bool preempt);
+bool sched_forget(struct obj_header *o);
 
 /* The Irq bound to each line, 0 for none; LINES long, the timer lines included. */
 extern paddr_t line_irq[];

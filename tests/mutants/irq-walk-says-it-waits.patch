@@ -9,7 +9,7 @@ Witness: loop-bounds
 diff --git a/kernel/sched.c b/kernel/sched.c
 --- a/kernel/sched.c
 +++ b/kernel/sched.c
-@@ -300,7 +300,13 @@ paddr_t line_irq[LINES];
+@@ -1138,7 +1138,13 @@ paddr_t line_irq[LINES];
  
  struct irq *line_binding(uint32_t line)
  {
@@ -23,4 +23,4 @@ diff --git a/kernel/sched.c b/kernel/sched.c
 +    return NULL;
  }
  
- bool sched_forget(struct obj_header *o, bool preempt)
+ bool sched_forget(struct obj_header *o)

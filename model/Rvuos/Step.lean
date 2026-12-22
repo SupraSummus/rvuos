@@ -150,16 +150,22 @@ def revokeLoop (m : Machine) (t slot root : Nat) (r : List Nat) :
             | none => true
             | some x => (s'.cap? x).isNone
           if gone then some (acc ++ [finish s' r])
-          else if (s'.kidsOf root).isEmpty then revokeLoop m t slot root r fuel s' acc
           else revokeLoop m t slot root r fuel s' (acc ++ [⟨s', .again⟩])
+
+/--
+A revoke of `n` steps at most, 0 for no limit: of the outcomes of one without, the `n`th, or the last.
+Where one without would stop to be made again, it returns and says so.
+-/
+def revokeSome (n : Nat) (r : List Nat) (outs : List Outcome) : List Outcome :=
+  if n == 0 then outs
+  else (outs.take n).getLast?.toList.map fun o => if o.ret == .again then ⟨o.st, .regs (kMore :: r.drop 1)⟩ else o
 
 /-- `cap_delete` of a root: each child becomes a root, a step each, before the node goes. -/
 def deleteRoot (n : Nat) (r : List Nat) : List Nat → State → List Outcome → List Outcome
   | [], s, acc => acc ++ [finish (s.eraseCap n) r]
-  | [_], s, acc => acc ++ [finish ((s.setKids n []).eraseCap n) r]
-  | _ :: k :: ks, s, acc =>
-    let s' := s.setKids n (k :: ks)
-    deleteRoot n r (k :: ks) s' (acc ++ [⟨s', .again⟩])
+  | _ :: ks, s, acc =>
+    let s' := s.setKids n ks
+    deleteRoot n r ks s' (acc ++ [⟨s', .again⟩])
 
 section
 variable (m : Machine) (s : State)
@@ -196,12 +202,13 @@ def capDelete (table : Obj) (r : List Nat) : Answer :=
 
 /-- `OP_CAP_REVOKE`: below an Untyped that holds what the caller runs on, none. -/
 def capRevoke (t slot : Nat) (table : Obj) (r : List Nat) : Answer :=
-  match capLookup s table (reg r 1) with
+  if reg r 2 > revokeSteps then .error kInvalidArg
+  else match capLookup s table (reg r 1) with
   | .error k => .error k
   | .ok c =>
     let a := BitVec.ofNat 32 c.a
     if c.type == capUntyped && holdsCaller m s t table (blockBase a).toNat (blockSize a).toNat then .error kState
-    else .ok (revokeLoop m t slot (nodeAt table (reg r 1)) r (s.caps.length + 1) s [])
+    else .ok ((revokeLoop m t slot (nodeAt table (reg r 1)) r (s.caps.length + 1) s []).map (revokeSome (reg r 2) r))
 
 /-- A capability table: copy, derive, move, delete and revoke. -/
 def opCaptable (t slot op : Nat) (table : Obj) (r : List Nat) : Answer :=

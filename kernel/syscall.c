@@ -160,6 +160,9 @@ static int op_captable(struct thread *t, uint32_t slot, const struct cap *cap,
     case OP_CAP_DELETE:
         return cap_clear(table, arg[1]);
     case OP_CAP_REVOKE: {
+        if (arg[2] > REVOKE_STEPS) {
+            return KERR_INVALID_ARG;
+        }
         struct cap c;
         int err = cap_lookup(table, arg[1], &c);
         if (err != KERR_OK) {
@@ -169,7 +172,15 @@ static int op_captable(struct thread *t, uint32_t slot, const struct cap *cap,
         if (c.type == CAP_UNTYPED && holds_caller(t, table, block_base(&c), block_size(&c))) {
             return KERR_STATE;
         }
-        return cap_revoke_below(&table->slots[arg[1]], slot, true) ? KERR_OK : KERR_PREEMPTED;
+        /* A call made to pay a step of its walk is for that one alone. */
+        struct core *core = core_self();
+        if (core->steps_due == 0) {
+            core->steps_due = arg[2];
+        }
+        if (cap_revoke_below(&table->slots[arg[1]], t, slot)) {
+            return KERR_OK;
+        }
+        return arg[2] == 0 ? KERR_PREEMPTED : KERR_MORE;
     }
     default:
         return KERR_WRONG_TYPE;
@@ -583,7 +594,7 @@ static int op_thread(struct thread *t, const struct cap *cap, uint32_t op, uint3
         }
         /* The watch is a leaf, so it leaves the tree in a step. */
         if (target->watch.type != CAP_NONE) {
-            cap_delete(&target->watch, false);
+            cap_delete(&target->watch);
         }
         if (bits != 0) {
             /* It hangs below the capability it was set with, so a revoke above that clears it. */
@@ -701,6 +712,12 @@ static int carve_range(struct thread *t, uint32_t slot, const struct cap *cap, c
     return slot_store(t, arg[3], &sub, slot_node(t, slot));
 }
 
+/* The revoke that begins a bind, below the slot it is made through; false when the bind stops there. */
+static bool bind_clears(struct thread *t, uint32_t slot)
+{
+    return cap_revoke_below(slot_node(t, slot), t, slot) && call_goes_on();
+}
+
 /* arg[1..] carry the arguments in. */
 static int op_irq_line(struct thread *t, uint32_t slot, const struct cap *cap,
                        uint32_t op, const uint32_t *arg)
@@ -746,7 +763,7 @@ static int op_irq_line(struct thread *t, uint32_t slot, const struct cap *cap,
         if (!pool_fits(pool, obj_type_size(CAP_IRQ, 0))) {
             return KERR_NO_MEMORY;
         }
-        if (!cap_revoke_below(slot_node(t, slot), slot, true)) {
+        if (!bind_clears(t, slot)) {
             return KERR_PREEMPTED;
         }
         struct irq *irq = pool_alloc(pool, CAP_IRQ, obj_type_size(CAP_IRQ, 0));
@@ -759,7 +776,7 @@ static int op_irq_line(struct thread *t, uint32_t slot, const struct cap *cap,
         irq->deadline = timer_now();
         line_irq[first] = v2p(irq);
         /* The line goes, a leaf now, and the Irq hangs below the pool capability as any object does. */
-        cap_delete(slot_node(t, slot), false);
+        cap_delete(slot_node(t, slot));
         /* Its bits are zero, so it is disarmed, and its line stays masked as every line does until a set. */
         struct cap ic = cap_to_object(&irq->hdr, RIGHT_ALL);
         return slot_store(t, arg[3], &ic, slot_node(t, arg[1]));
@@ -809,14 +826,14 @@ static int op_route_line(struct thread *t, uint32_t slot, const struct cap *cap,
         if (!pool_fits(pool, obj_type_size(CAP_ROUTE, 0))) {
             return KERR_NO_MEMORY;
         }
-        if (!cap_revoke_below(slot_node(t, slot), slot, true)) {
+        if (!bind_clears(t, slot)) {
             return KERR_PREEMPTED;
         }
         struct route *r = pool_alloc(pool, CAP_ROUTE, obj_type_size(CAP_ROUTE, 0));
         r->channel = (uint16_t)channel;
         channel_route[channel - ROUTE_FIRST] = v2p(r);
         /* The channel goes, a leaf now, and the Route hangs below the pool capability as any object does. */
-        cap_delete(slot_node(t, slot), false);
+        cap_delete(slot_node(t, slot));
         struct cap rc = cap_to_object(&r->hdr, RIGHT_ALL);
         return slot_store(t, arg[2], &rc, slot_node(t, arg[1]));
     }
@@ -854,7 +871,7 @@ static int op_route(struct thread *t, const struct cap *cap, uint32_t op, const 
          * and its going disarms the Route, so the router never wires the new end to the other's old partner.
          */
         if (r->ends[end].type != CAP_NONE) {
-            cap_delete(&r->ends[end], false);
+            cap_delete(&r->ends[end]);
         }
         /* It hangs below the capability it was connected through, so a revoke above that disarms the Route. */
         r->ends[end] = (struct cap){ .type = CAP_FRAME, .rights = fc.rights, .a = fc.a };
@@ -917,14 +934,14 @@ static int op_dma_line(struct thread *t, uint32_t slot, const struct cap *cap,
         if (!pool_fits(pool, obj_type_size(CAP_DMA, 0))) {
             return KERR_NO_MEMORY;
         }
-        if (!cap_revoke_below(slot_node(t, slot), slot, true)) {
+        if (!bind_clears(t, slot)) {
             return KERR_PREEMPTED;
         }
         struct dma *d = pool_alloc(pool, CAP_DMA, obj_type_size(CAP_DMA, 0));
         d->channel = (uint16_t)channel;
         channel_dma[channel - DMA_FIRST] = v2p(d);
         /* The channel goes, a leaf now, and the Dma hangs below the pool capability as any object does. */
-        cap_delete(slot_node(t, slot), false);
+        cap_delete(slot_node(t, slot));
         struct cap dc = cap_to_object(&d->hdr, RIGHT_ALL);
         return slot_store(t, arg[2], &dc, slot_node(t, arg[1]));
     }
@@ -962,7 +979,7 @@ static int op_dma(struct thread *t, const struct cap *cap, uint32_t op, const ui
          * and its going halts the channel, so no transfer goes on with an end the Dma no longer holds.
          */
         if (d->ends[end].type != CAP_NONE) {
-            cap_delete(&d->ends[end], false);
+            cap_delete(&d->ends[end]);
         }
         /* It hangs below the capability it was connected through, so a revoke above that halts the channel. */
         d->ends[end] = (struct cap){ .type = CAP_FRAME, .rights = fc.rights, .a = fc.a };
@@ -1284,6 +1301,7 @@ static __attribute__((noinline)) int cap_info(const struct cap *cap, uint32_t *a
 #define SHAPE_A123 (SHAPE_A1 | SHAPE_A2 | SHAPE_A3)
 #define SHAPE_RIGHTS_A3 0x8 /* a3 is a rights mask, zero past RIGHT_ALL */
 #define SHAPE_VARIES 0x10   /* its own values decide what it reads; see shape_reads */
+#define SHAPE_WALKS 0x20    /* its walk may stop, for the call to be made again; see walks_pay */
 struct op_shape {
     uint8_t type;
     uint8_t right;
@@ -1297,8 +1315,8 @@ static const struct op_shape op_shapes[OP_COUNT] = {
     [OP_TEST_IRQ] = { CAP_TEST, RIGHT_W, SHAPE_A1 },
     [OP_TEST_PREEMPT] = { CAP_TEST, RIGHT_W, SHAPE_A1 },
     [OP_CAP_COPY] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A123 | SHAPE_RIGHTS_A3 },
-    [OP_CAP_DELETE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A1 },
-    [OP_CAP_REVOKE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A1 },
+    [OP_CAP_DELETE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A1 | SHAPE_WALKS },
+    [OP_CAP_REVOKE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A1 | SHAPE_A2 | SHAPE_WALKS },
     [OP_CAP_DERIVE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A123 | SHAPE_RIGHTS_A3 },
     [OP_CAP_MOVE] = { CAP_CAPTABLE, RIGHT_W, SHAPE_A1 | SHAPE_A2 },
     [OP_FRAME_CARVE] = { CAP_FRAME, 0, SHAPE_A123 },
@@ -1323,18 +1341,18 @@ static const struct op_shape op_shapes[OP_COUNT] = {
     [OP_NOTIFY_LEND] = { CAP_NOTIFICATION, RIGHT_R, SHAPE_A1 | SHAPE_A2 },
     [OP_NOTIFY_CARVE] = { CAP_NOTIFICATION, 0, SHAPE_A1 | SHAPE_A2 },
     [OP_IRQ_CARVE] = { CAP_IRQ_LINE, 0, SHAPE_A123 },
-    [OP_IRQ_BIND] = { CAP_IRQ_LINE, RIGHT_W, SHAPE_A123 },
+    [OP_IRQ_BIND] = { CAP_IRQ_LINE, RIGHT_W, SHAPE_A123 | SHAPE_WALKS },
     [OP_IRQ_SET] = { CAP_IRQ, RIGHT_W, SHAPE_A123 | SHAPE_VARIES },
     [OP_CLOCK_READ] = { CAP_CLOCK, RIGHT_R, 0 },
     [OP_CLOCK_WATCHDOG] = { CAP_CLOCK, RIGHT_W, SHAPE_A1 },
     [OP_TIME_CARVE] = { CAP_TIME, 0, SHAPE_A123 },
     [OP_TIME_BIND] = { CAP_TIME, RIGHT_W, SHAPE_A123 },
     [OP_ROUTE_CARVE] = { CAP_ROUTE_LINE, 0, SHAPE_A123 },
-    [OP_ROUTE_BIND] = { CAP_ROUTE_LINE, RIGHT_W, SHAPE_A1 | SHAPE_A2 },
+    [OP_ROUTE_BIND] = { CAP_ROUTE_LINE, RIGHT_W, SHAPE_A1 | SHAPE_A2 | SHAPE_WALKS },
     [OP_ROUTE_END] = { CAP_ROUTE, RIGHT_W, SHAPE_A123 },
     [OP_ROUTE_SET] = { CAP_ROUTE, RIGHT_W, SHAPE_A1 },
     [OP_DMA_CARVE] = { CAP_DMA_LINE, 0, SHAPE_A123 },
-    [OP_DMA_BIND] = { CAP_DMA_LINE, RIGHT_W, SHAPE_A1 | SHAPE_A2 },
+    [OP_DMA_BIND] = { CAP_DMA_LINE, RIGHT_W, SHAPE_A1 | SHAPE_A2 | SHAPE_WALKS },
     [OP_DMA_END] = { CAP_DMA, RIGHT_W, SHAPE_A123 },
     [OP_DMA_START] = { CAP_DMA, RIGHT_W, SHAPE_A1 | SHAPE_A2 },
     [OP_DMA_STOP] = { CAP_DMA, RIGHT_W, 0 },
@@ -1471,6 +1489,48 @@ static int dispatch(struct thread *t, uint32_t op, uint32_t slot, uint32_t *arg)
     return err;
 }
 
+/*
+ * The call just made pays for what it made: while a walk waits to go on, a step of the longest waiting for each unit.
+ * So nothing anyone makes puts off the end of a walk, whatever share of the processor its thread has;
+ * see DESIGN.md, "What a holder gave, it takes back".
+ *
+ * A walk's place is in the tree and its call in its thread's registers, so a step of it is that call made once more,
+ * for a step alone: cap_stop_here stops it there, and with nothing left to take call_goes_on does,
+ * and the rest of the call is its thread's own.
+ * A walk no step is left of waits no more, which counts as a step, or it would take every payment and the walks behind it none.
+ * A thread leaves its call only by making it, but code someone changed under it may have left other registers,
+ * so only a call that walks is made for it, one the thread could make itself.
+ *
+ * Out of line, so that a call made while no walk waits saves no registers for it.
+ */
+__attribute__((noinline)) static void walks_pay(struct core *core)
+{
+    for (uint32_t i = 0; i < core->made && walkers != 0; i++) {
+        LOOP_BOUND(CALL_MAKES);
+        struct thread *w = p2v(walkers);
+#ifdef RVUOS_HOST
+        host_walk_step(w);
+#endif
+        /* Read once each: the thread may be trapping on another core, which saves its registers before it takes the lock. */
+        uint32_t op = __atomic_load_n(&w->frame.regs[REG_A7], __ATOMIC_RELAXED);
+        uint32_t arg[5];
+        for (unsigned j = 0; j < 5; j++) {
+            LOOP_BOUND(5);
+            arg[j] = __atomic_load_n(&w->frame.regs[REG_A0 + j], __ATOMIC_RELAXED);
+        }
+        core->steps_due = 1;
+        if (op < OP_COUNT && (op_shapes[op].reads & SHAPE_WALKS)) {
+            dispatch(w, op, arg[0], arg);
+        }
+        if (core->steps_due != 0) {
+            core->steps_due = 0;
+            sched_walk_leave(w);
+        }
+    }
+    /* What the steps woke is no wake of the call's. */
+    core->trace_wake_bits = 0;
+}
+
 void syscall_dispatch(struct thread *t)
 {
     struct trap_frame *f = &t->frame;
@@ -1491,6 +1551,9 @@ void syscall_dispatch(struct thread *t)
     struct core *core = core_self();
     /* A wake is traced after the line of the call that caused it; no bits means none. */
     core->trace_wake_bits = 0;
+    core->made = 0;
+    core->steps_due = 0;
+    sched_walk_leave(t);
     int err = dispatch(t, op, arg[0], arg);
     /* A stopped call is made again before a turn on spare time gives the processor up; see spare_end in sched.c. */
     core->recall = err == KERR_PREEMPTED;
@@ -1503,6 +1566,7 @@ void syscall_dispatch(struct thread *t)
          */
         f->pc -= CALL_SIZE;
         traced = false;
+        sched_walk_wait(t);
     } else if (err != KERR_BLOCKED) {
         f->regs[REG_A0] = (uint32_t)err;
         for (unsigned i = 1; i < 5; i++) {
@@ -1517,6 +1581,10 @@ void syscall_dispatch(struct thread *t)
             trace_info(op, arg);
         }
         trace_wake();
+    }
+    /* From here on the thread may be gone, with a pool whose destroy a step ends. */
+    if (walkers != 0) {
+        walks_pay(core);
     }
     /*
      * The stop OP_TEST_PREEMPT armed is where a step of the clock lands, as OP_TEST_TICK does it:
@@ -1535,12 +1603,12 @@ void syscall_dispatch(struct thread *t)
         }
     }
     /*
-     * A thread that waits gives the processor up, and so does one whose process the call took, or that stopped itself,
+     * A thread that waits gives the processor up, and so does one whose process the call took, or that stopped itself or is gone,
      * unless it handed its turn to the thread it lends its time to, which runs now.
      * One that lost its time without spare time gives it up as the trap ends, after a preempted call is made again,
      * and a turn left on spare time a thread with time the call made ready takes at once.
      */
-    if (core->current->state != THREAD_READY || core->run_queue != 0) {
+    if (core->current == NULL || core->current->state != THREAD_READY || core->run_queue != 0) {
         sched_call_end();
     }
     if (debug_trace) {
@@ -1557,6 +1625,7 @@ void fault_dispatch(struct thread *t)
 {
     kputs("user fault\n");
     report_frame(&t->frame);
+    sched_walk_leave(t);
     t->state = THREAD_STOPPED;
     t->flags |= THREAD_FAULTED;
     core_self()->trace_wake_bits = 0;

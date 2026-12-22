@@ -71,21 +71,13 @@ theorem deleteRoot_shrinks (n : Nat) (r : List Nat) (ks : List Nat) :
     · subst h; exact Or.inr (State.eraseCap_shrinks s n)
   | cons x xs ih =>
     intro s acc o h
-    cases xs with
-    | nil =>
-      simp [deleteRoot] at h
-      rcases h with h | h
-      · exact Or.inl h
-      · subst h
-        exact Or.inr (Shrinks.trans (State.setKids_shrinks s n []) (State.eraseCap_shrinks _ n))
-    | cons k ks =>
-      simp only [deleteRoot] at h
-      rcases ih _ _ o h with h' | h'
-      · simp at h'
-        rcases h' with h' | h'
-        · exact Or.inl h'
-        · subst h'; exact Or.inr (State.setKids_shrinks s n _)
-      · exact Or.inr (Shrinks.trans (State.setKids_shrinks s n _) h')
+    simp only [deleteRoot] at h
+    rcases ih _ _ o h with h' | h'
+    · simp at h'
+      rcases h' with h' | h'
+      · exact Or.inl h'
+      · subst h'; exact Or.inr (State.setKids_shrinks s n _)
+    · exact Or.inr (Shrinks.trans (State.setKids_shrinks s n _) h')
 
 /-- A step of the revoke clears the root's first child, its children taking its place. -/
 theorem revoke_step_shrinks (s : State) (n : Nat) : Shrinks s ((s.detachAdopt n).eraseCap n) :=
@@ -132,8 +124,10 @@ theorem capDelete_shrinks {s : State} {table : Obj} {r : List Nat} {outs : List 
 theorem capRevoke_shrinks {m : Machine} {s : State} {t slot : Nat} {table : Obj} {r : List Nat}
     {outs : List Outcome} (h : capRevoke m s t slot table r = .ok (some outs)) : ∀ o ∈ outs, Shrinks s o.st := by
   intro o ho
-  obtain ⟨_, _, h⟩ := capRevoke_ok h
-  rcases revokeLoop_shrinks m t _ _ r _ s [] _ h o ho with h' | h'
+  obtain ⟨_, _, _, h, of⟩ := capRevoke_ok h
+  obtain ⟨o', ho', e, -⟩ := of o ho
+  rw [e]
+  rcases revokeLoop_shrinks m t _ _ r _ s [] _ h o' ho' with h' | h'
   · simp at h'
   · exact h'
 
@@ -141,7 +135,7 @@ theorem capRevoke_shrinks {m : Machine} {s : State} {t slot : Nat} {table : Obj}
 theorem delete_revoke_shrink (m : Machine) (s : State) (t op : Nat) (r : List Nat) (outs : List Outcome)
     (hop : op = opCapDelete ∨ op = opCapRevoke) (h : step m s (.call t op r) = some outs) :
     ∀ o ∈ outs, Shrinks s o.st := by
-  rcases step_cases h with ⟨_, rfl⟩ | ⟨_, _, _, _, _, _, he, -, -, hh⟩
+  rcases step_cases h with ⟨_, -, rfl⟩ | ⟨_, _, _, _, _, _, he, -, -, hh⟩
   · intro o ho; simp at ho; subst ho; exact Shrinks.refl s
   cases he
   -- Only a table takes a delete or a revoke.

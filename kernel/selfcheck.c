@@ -606,7 +606,10 @@ static void check_thread(const struct thread *t)
         if (t->waiting_on != 0) {
             fail("runnable thread waits on something", v2p(t), t->waiting_on, t->state);
         }
-        if (t->queue_next != 0 || t->queue_prev != 0) {
+        /* A ready one may be a walker, at a call whose walk stopped. */
+        if (t->state == THREAD_READY && t->queue_next != 0) {
+            owed_threads++;
+        } else if (t->queue_next != 0 || t->queue_prev != 0) {
             fail("thread that waits on nothing is linked into a notification's waiters", v2p(t), t->queue_next, t->state);
         }
         break;
@@ -626,13 +629,13 @@ static void check_thread(const struct thread *t)
 
 /*
  * A notification's waiters are a ring of live threads, each linked back to the one before, each waiting on it,
- * none of them a core's turn, though one may pay for a turn it lent its time to.
+ * none of them a core's turn, though one may pay for a turn it lent its time to;
+ * and the walkers, with no notification, are one of ready threads, a core's turn among them maybe.
  * The back links make the walk close at the oldest or fail:
  * no thread can be entered twice from two different predecessors.
  */
-static void check_waiters(const struct notification *ntfn)
+static void check_waiters(paddr_t head, const struct notification *ntfn)
 {
-    paddr_t head = ntfn->waiters;
     if (head == 0) {
         return;
     }
@@ -643,7 +646,9 @@ static void check_waiters(const struct notification *ntfn)
             fail("queue holds something that is not a thread", head, at, 0);
         }
         const struct thread *t = (const struct thread *)o;
-        if (t->state != THREAD_WAITING || t->waiting_on != v2p(ntfn) || (t->core < CORES && cores[t->core].turn == t)) {
+        if (ntfn == NULL ? t->state != THREAD_READY
+                         : t->state != THREAD_WAITING || t->waiting_on != v2p(ntfn) ||
+                               (t->core < CORES && cores[t->core].turn == t)) {
             fail("queue holds a thread it is not for", head, at, t->state);
         }
         struct obj_header *next = object_find(t->queue_next);
@@ -1690,7 +1695,7 @@ void selfcheck_run(void)
             check_captable((struct captable *)o);
             break;
         case CAP_NOTIFICATION:
-            check_waiters((struct notification *)o);
+            check_waiters(((struct notification *)o)->waiters, (struct notification *)o);
             break;
         case CAP_IRQ:
             check_irq((struct irq *)o);
@@ -1708,6 +1713,7 @@ void selfcheck_run(void)
     check_scheduler();
     check_wake();
     /* Every queued thread is one its queue is for, so equal counts leave none out. */
+    check_waiters(walkers, NULL);
     if (owed_threads != queued_threads) {
         fail("a waiting or ready thread is on no queue", owed_threads, queued_threads, 0);
     }

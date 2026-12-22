@@ -8,12 +8,12 @@ Witness: fuzz actor-handoff
 diff --git a/kernel/cap.c b/kernel/cap.c
 --- a/kernel/cap.c
 +++ b/kernel/cap.c
-@@ -279,7 +279,7 @@ bool cap_revoke_below(struct cap *root, uint32_t through, bool preempt)
- bool cap_delete(struct cap *n, bool preempt)
+@@ -334,7 +334,7 @@ bool cap_orphan(struct cap *n)
+ void cap_delete(struct cap *n)
  {
      if (cap_next(n) != LINK_UP) {
 -        detach(n, true);
 +        detach(n, false);
-         clear_node(n);
-         return true;
      }
+     clear_node(n);
+ }

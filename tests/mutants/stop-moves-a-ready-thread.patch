@@ -10,13 +10,11 @@ Witness: fuzz cores-resume-before-trap
 diff --git a/kernel/sched.c b/kernel/sched.c
 --- a/kernel/sched.c
 +++ b/kernel/sched.c
-@@ -454,8 +454,8 @@ static bool thread_stop(struct thread *t)
- {
-     if (t->state == THREAD_WAITING) {
-         unwait(t);
--        t->frame.pc -= CALL_SIZE;
+@@ -730,6 +730,7 @@ static bool thread_stop(struct thread *t)
+         t->frame.pc -= CALL_SIZE;
+     } else {
+         sched_walk_leave(t);
++        t->frame.pc -= CALL_SIZE;
      }
-+    t->frame.pc -= CALL_SIZE;
      t->state = THREAD_STOPPED;
      return core_thread_stopped(t);
- }

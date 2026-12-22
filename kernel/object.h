@@ -266,7 +266,7 @@ struct thread {
     uint8_t core;
     uint8_t places;     /* how many places it has, from one to CORES */
     paddr_t waiting_on; /* the notification, while WAITING; 0 otherwise */
-    /* The notification's waiters while WAITING. */
+    /* The notification's waiters while WAITING; the walkers while READY, at a call whose walk stopped. */
     paddr_t queue_next;
     paddr_t queue_prev;
     /*
@@ -705,14 +705,15 @@ static inline struct pool *node_pool(const struct cap *n)
 /*
  * Destroy a pool, as a revoke below an Untyped does when it meets the pool's node:
  * revoke below that node,
- * then take its objects newest first, clearing the nodes they hold as cap_delete does,
+ * then take its objects newest first, clearing the nodes they hold as an OP_CAP_DELETE does,
  * undoing what each left in the rest of the kernel and zeroing it;
  * then clear the pool's node and zero the descriptor.
- * With preempt it may stop between two steps for a pending interrupt and return false,
+ * It may stop between two steps, see cap_stop_here, and return false,
  * the pool dying and the rest of the work kept in it; see DESIGN.md, "Bounded work".
- * The caller has checked that the running thread and its process's tables do not live in the pool.
+ * The caller has checked that the thread whose call it is and its process's tables do not live in the pool;
+ * one that pays a step of the call may, and is gone then; see walks_pay in syscall.c.
  */
-bool pool_destroy(struct pool *pool, bool preempt);
+bool pool_destroy(struct pool *pool);
 
 /* Whether pool_alloc would find room for size bytes. */
 bool pool_fits(const struct pool *pool, size_t size);
@@ -844,27 +845,29 @@ void cap_move(struct cap *from, struct cap *to);
 /*
  * Clear a slot. KERR_INVALID_CAP if out of range.
  * What was derived from it is adopted by its parent; clearing an empty slot does nothing.
- * Preemptible as cap_delete is: KERR_PREEMPTED when it stopped.
+ * A root's children become roots first, see cap_orphan: KERR_PREEMPTED when that stopped.
  */
 int cap_clear(struct captable *table, uint32_t slot);
 
 /*
- * Clear a node; what was derived from it is adopted by its parent,
- * or, when the node is a root, each child becomes a root, a step per child.
- * With preempt it may stop between two steps for a pending interrupt and return false,
+ * Make each child of a root a root itself, a step per child, so that the root may be deleted; any other node keeps its own.
+ * It may stop after a step, see cap_stop_here, and return false,
  * the tree whole and the rest of the work still in it; see DESIGN.md, "Bounded work".
  */
-bool cap_delete(struct cap *node, bool preempt);
+bool cap_orphan(struct cap *node);
+
+/* Clear a node that is no root with children; what was derived from it is adopted by its parent. Constant time. */
+void cap_delete(struct cap *node);
 
 /*
- * Clear every node below one, leaving the node itself; preemptible as cap_delete is.
+ * Clear every node below one, leaving the node itself; it may stop as cap_orphan may.
  * A pool's own node below it is a pool to destroy, which pool_destroy does.
- * It ends early, and true, once through, the running thread's slot number the call was made through,
+ * It ends early, and true, once through, thread t's slot number the call was made through,
  * no longer names a filled slot: the revoke took the thread's process, the table the number points into,
  * or the capability in the slot.
  * The caller has checked that no pool it destroys takes any of the three.
  */
-bool cap_revoke_below(struct cap *node, uint32_t through, bool preempt);
+bool cap_revoke_below(struct cap *node, const struct thread *t, uint32_t through);
 
 /*
  * One step of a revoke below a pool's own node, where no other pool's node lies:
@@ -873,8 +876,13 @@ bool cap_revoke_below(struct cap *node, uint32_t through, bool preempt);
  */
 bool cap_revoke_step(struct cap *root);
 
-/* Whether a preemptible walk that has done a step stops before its next; see intr_pending and OP_TEST_PREEMPT. */
-bool cap_stop_here(bool preempt);
+/*
+ * Whether a walk that has done a step stops there, which it asks after every step, the last too:
+ * for a pending interrupt or a waiting core, see intr_pending, for OP_TEST_PREEMPT,
+ * or, made for so many steps alone, after the last of them: a revoke with a limit, see OP_CAP_REVOKE,
+ * or the one step another thread's call pays, see walks_pay in syscall.c.
+ */
+bool cap_stop_here(void);
 
 /*
  * OP_TEST_PREEMPT's count of the places a walk may stop before the one it stops at, 0 when disarmed;

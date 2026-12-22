@@ -8,7 +8,7 @@ Witness: fuzz pool-info-fills
 diff --git a/kernel/pool.c b/kernel/pool.c
 --- a/kernel/pool.c
 +++ b/kernel/pool.c
-@@ -132,7 +132,7 @@ bool pool_destroy(struct pool *pool, bool preempt)
+@@ -137,7 +137,7 @@ bool pool_destroy(struct pool *pool)
  
  bool pool_fits(const struct pool *pool, size_t size)
  {

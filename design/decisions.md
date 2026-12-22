@@ -439,7 +439,7 @@ until the maintainer decides otherwise.
     Before, the default was one core, with what a second would need gathered in `struct core`.
     The questions it left are decided so:
     - **Exclusion.** A ticket lock, taken as a trap begins and given up as it returns, and while a core stalls;
-      a walk stops for a core waiting on it as for an interrupt, so the wait is at most a step of each other core.
+      a walk stops for a core waiting on it as for an interrupt, so the wait is at most one call of each other core, or one step of its walk.
       On ARM the ticket's exclusive pair needs memory marked Shareable, which a region borrowed for the take gives it.
     - **A region taken from a process another core runs**, and a thread stopped or destroyed while another core runs it:
       the call interrupts that core and waits until its trap has begun, and the core loads its regions again
@@ -995,28 +995,80 @@ until the maintainer decides otherwise.
       so the device stays trusted; to lend it the kernel would hold the device's pointers,
       which share the device's block with the rest of its registers, and so the device whole.
 
-43. **A walk another thread keeps pace with.**
-    Working default: none, so "What a holder gave, it takes back" does not hold.
+43. **A walk others put back.**
+    Decided: who makes something pays for it.
+    While a walk waits to be made again, a call takes a step of it for each node, link, object and waiter the call made;
+    see "What a holder gave, it takes back".
+    A walk keeps its progress in the tree alone,
+    so a thread with two capabilities where it goes could put back between two of its calls what a step took,
+    and the walk was made again for ever.
+    Now a walk ends however many threads make things, on whichever core, and however little of the processor its own thread has;
+    `walk_ends` proves it of the model.
+    A step another thread pays is the walk's own call, made once more for a step alone,
+    so there is one walk and no second way to do it, no worker and nothing recorded of where a walk stands;
+    a waiting walk is its thread, on a ring through two links a ready thread does not use.
+    Who pays takes steps alone, and the walk's thread finishes its call itself,
+    so no call has a result to keep for its thread, and a bind binds only for the thread that asked.
+    It costs a call that makes something up to `CALL_MAKES` steps while a walk waits,
+    a walk it may have nothing to do with, so a thread spends some of its own time on another process's revoke,
+    but never more than a step for each thing it made;
+    every call pays a few instructions to see that no walk waits.
+    A walk whose last step is taken waits no more, though its thread has yet to make its call again:
+    kept first, it would take every payment, and the walks behind it none.
+    From then on a thread that can derive from the very capability the walk was made below may put something there unpaid,
+    and with the luck of an interrupt at each call put the end off again.
+    Such a thread shares that very slot with the one that revokes, so nothing lent to another is put back so.
     Weighed:
+    - **A pace**: a walk stops only after more steps than the calls of the other cores can put back.
+      It bounds a run only if each other core makes one call between two of the walk's,
+      which fails as soon as a third thread has a turn on the walk's core,
+      and says nothing of a thread on the walk's own core:
+      there seven threads that copy, each with as much time as the one that revokes, kept its revoke from ending.
+      It costs every walk latency, waited for or not.
+    - **More of the processor for the walk's thread**, or its walk ahead of others' requests:
+      a revoke would then take time its thread does not hold.
+    - **Nothing made while a walk waits**: a thread that hardly runs would hold everyone up with one revoke.
+    - **Who pays finishes the walk's call**: its result would wait for its thread somewhere,
+      and a bind would make its objects in another's call.
+    - **Every call pays a step**, whatever it made: a signal or a wait that puts nothing back would pay for those that do.
     - **Nothing made to a dying pool's objects**:
       a copy, a derivation or a bind through a capability to a dying pool or to one of its objects refused with `KERR_STATE`,
       as an allocation is; every object records its pool, so the check is constant.
       It ends the destroy's revoke below the pool's node, but not its delete of a root a table of the pool holds,
-      `destroy-root-outpaced`, nor any other walk.
-    - **Two steps before a stop for another core**:
-      a thread on the other core puts back one node a call at most, so it falls behind,
-      and the wait for the lock grows by a step.
-      On one core the promise becomes one of time: a walk ends if its thread has more time than those who put back.
+      nor any other walk.
     - **A slot the walk empties stays taken until it ends**:
       the step leaves a mark in the node it clears, which only the walk may clear, once its first child is a mark.
       A copy then needs a slot that was free as the walk began;
       but a thread that remakes a table of its own has slots anew,
       and a walk left half done keeps slots in other processes' tables.
       A delete below a root frees no slot, so there the mark goes on the child it makes a root.
-    - **Nothing made from a node below a walk**:
-      a mark in each node below, which a copy and a derivation refuse,
+    - **Nothing made from a node below a walk, or only that paid for**:
+      whether a node lies below one takes a walk up the tree, or a mark in each node below, which a copy and a derivation refuse,
       set by a walk without a stack whose place between stops the tree would have to keep.
     - **The kernel promises nothing**: a parent first stops the threads below it, or destroys their pools,
       where it holds them; a parent that lent to a peer has no remedy.
-    Decide before a program relies on a revoke to take back what it lent to code it does not trust,
-    as the root task does of the Wi-Fi driver's frames.
+44. **A revoke its caller cannot wait for.**
+    Decided: a revoke takes a limit, a few steps at most, and returns `KERR_MORE` where one without would be made again.
+    So the caller makes it again, when it will, and there is one way a walk stops and goes on.
+    A revoke takes as long as what it touches, and its thread does nothing else meanwhile,
+    so a program that must answer events would need a thread for it, with a stack.
+    The walk keeps its place in the tree, so one that stops early leaves nothing to record or to undo,
+    and the next revoke of the slot goes on.
+    `REVOKE_STEPS` is no more than `CALL_MAKES`, so an interrupt waits no longer than for a call that pays,
+    and the call need not be made again: a limit is never counted over two attempts.
+    The limit gives up the promise of decision 43: between two calls no walk waits, so nobody pays,
+    and a thread that makes things below the slot can outrun the loop.
+    It says `KERR_MORE` even when its last step took the last node, as a walk asks whether to stop after every step:
+    the next call finds nothing and returns `KERR_OK`.
+    A caller either returns soon or is sure to end; to have both, it first stops those threads.
+    Only a revoke takes one:
+    a bind finds nothing to revoke after a revoke in pieces,
+    and a delete below a root, which keeps what was below it, has shown no need.
+    Weighed:
+    - **A limit of any size**, the call made again when an interrupt stops it:
+      the steps taken would have to be kept between the attempts, in the thread or in its registers.
+    - **A return at the first interrupt**: how far a call got would depend on when it was made, which no transcript could repeat.
+    - **The kernel goes on by itself** and signals the end: someone's time has to pay for it, and a caller that left pays nothing.
+    - **An object that holds the capability being revoked**, for others to pay while the caller is away:
+      it would both return soon and be sure to end, and close decision 43's gap of a shared slot,
+      for a type, its operations and memory from a pool; worth it once a program cannot stop who makes things.

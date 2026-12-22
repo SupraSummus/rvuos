@@ -8,7 +8,7 @@ Witness: fuzz destroy-wakes-waiter
 diff --git a/kernel/sched.c b/kernel/sched.c
 --- a/kernel/sched.c
 +++ b/kernel/sched.c
-@@ -811,7 +811,7 @@ bool sched_forget(struct obj_header *o, bool preempt)
+@@ -1151,7 +1151,7 @@ bool sched_forget(struct obj_header *o)
           * The thread learns that the way every other call learns it.
           * Its progress is the queue: a stop leaves the rest waiting on a notification still whole.
           */

@@ -1,0 +1,20 @@
+Nobody takes a step of a waiting walk for what its call makes,
+so threads that make things faster than the walk's own thread takes them away put off its end for ever,
+and what was lent never comes back.
+
+Caught-by: fuzz fuzz-pmp8 fuzz-rp2350 fuzz-smp2 fuzz-work qemu-replay
+Report: a call left more than it found while a walk waited to go on
+Witness: fuzz bind-paid
+
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -1565,7 +1565,7 @@ void syscall_dispatch(struct thread *t)
+         trace_wake();
+     }
+     /* From here on the thread may be gone, with a pool whose destroy a step ends. */
+-    if (walkers != 0) {
++    if (walkers != 0 && core->made > CALL_MAKES) {
+         walks_pay(core);
+     }
+     /*
